@@ -1,0 +1,1 @@
+CREATE INDEX `package_submissions_submitter_idx` ON `package_submissions` (`submitted_by`,`created_at`);

@@ -1,18 +1,25 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { ANONYMOUS_ACTOR, errorBodySchema, submissionSchema, submitPackageInputSchema } from "@marketplace/contracts";
-import { getSubmission, submitPackage } from "@marketplace/marketplace";
+import {
+  ANONYMOUS_ACTOR,
+  errorBodySchema,
+  submissionReportSchema,
+  submissionSchema,
+  submitPackageInputSchema,
+} from "@marketplace/contracts";
+import { getSubmission, listSubmissions, submitPackage } from "@marketplace/marketplace";
 
 import { createRouter } from "../http/router";
 
 /*
- * Package submissions. Handlers translate HTTP into `submitPackage` / `getSubmission`, which own scopes
- * (`packages:submit`), deduplication, idempotency and audit. Indexing itself runs in the jobs Worker.
+ * Package submissions. Handlers translate HTTP into `submitPackage` / `getSubmission` / `listSubmissions`, which own
+ * scopes, visibility (a submission is its submitter's and curators' alone), deduplication, idempotency and audit.
+ * Indexing itself runs in the jobs Worker.
  */
 
 const ERROR_DESCRIPTIONS = {
   400: "Invalid package name or version (`validation_failed`)",
   401: "No credential (`unauthorized`)",
-  403: "Missing `packages:submit` scope or cross-site request (`forbidden`)",
+  403: "Missing scope or cross-site request (`forbidden`)",
   404: "Submission not found, or not visible to the caller",
   409: "A request with this Idempotency-Key is still running (`idempotency_in_progress`)",
   422: "Idempotency-Key reused with a different request (`idempotency_key_reused`)",
@@ -32,7 +39,7 @@ function errors(...statuses: ErrorStatus[]) {
 const submitResultSchema = z
   .object({
     submission: submissionSchema,
-    /** False when an identical submission was already queued or indexing and is returned instead. */
+    /** False when the caller's identical submission was already queued or indexing and is returned instead. */
     created: z.boolean(),
   })
   .openapi("SubmitPackageResult");
@@ -44,9 +51,9 @@ const submitRoute = createRoute({
   tags: ["publish"],
   summary: "Ask the marketplace to index an npm package version (`packages:submit`)",
   description:
-    "Queues indexing of `name@version` (or the `latest` dist-tag when `version` is omitted). Idempotent: an open " +
-    "submission for the same name and version is returned rather than duplicated, and `Idempotency-Key` replays " +
-    "the first response. Poll `GET /publish/submissions/{id}` for the outcome.",
+    "Queues indexing of `name@version` (or the `latest` dist-tag when `version` is omitted). Idempotent: your own " +
+    "open submission for the same name and version is returned rather than duplicated, and `Idempotency-Key` " +
+    "replays the first response. Poll `GET /publish/submissions/{id}` for the outcome.",
   request: {
     headers: z.object({
       "idempotency-key": z
@@ -61,6 +68,23 @@ const submitRoute = createRoute({
   responses: {
     202: { description: "Accepted for indexing", content: { "application/json": { schema: submitResultSchema } } },
     ...errors(400, 401, 403, 409, 422, 500),
+  },
+});
+
+const submissionListSchema = z.object({ items: z.array(submissionReportSchema) }).openapi("SubmissionList");
+
+const listSubmissionsRoute = createRoute({
+  method: "get",
+  path: "/publish/submissions",
+  operationId: "listSubmissions",
+  tags: ["publish"],
+  summary: "Your submissions and what became of them (`account:read` or `packages:submit`)",
+  description:
+    "The caller's own submissions, newest first, at most 50. `error` says why indexing failed; once a version is " +
+    "indexed, `listing` says whether the package is public and why the version is not in ClarkCant's directory.",
+  responses: {
+    200: { description: "Submissions", content: { "application/json": { schema: submissionListSchema } } },
+    ...errors(401, 403, 500),
   },
 });
 
@@ -80,7 +104,7 @@ const getSubmissionRoute = createRoute({
     }),
   },
   responses: {
-    200: { description: "Submission", content: { "application/json": { schema: submissionSchema } } },
+    200: { description: "Submission", content: { "application/json": { schema: submissionReportSchema } } },
     ...errors(400, 401, 404, 500),
   },
 });
@@ -96,6 +120,11 @@ export function createPublishRouter() {
         key ? { idempotencyKey: key } : {},
       );
       return c.json(result, 202);
+    })
+    .openapi(listSubmissionsRoute, async (c) => {
+      c.header("Cache-Control", "private, no-store");
+      const items = await listSubmissions(c.var.context.deps, c.var.actor ?? ANONYMOUS_ACTOR);
+      return c.json({ items }, 200);
     })
     .openapi(getSubmissionRoute, async (c) => {
       c.header("Cache-Control", "private, no-store");

@@ -125,6 +125,12 @@ describe("submission API", () => {
     expect(await status.json()).toMatchObject({ id: body.submission.id, status: "queued" });
     expect((await call(`/api/v1/publish/submissions/${body.submission.id}`)).status).toBe(401);
     expect((await call(`/api/v1/publish/submissions/${body.submission.id}`, { headers: { cookie: curator } })).status).toBe(200);
+
+    const mine = await call("/api/v1/publish/submissions", { headers: { cookie: member } });
+    expect(mine.headers.get("cache-control")).toBe("private, no-store");
+    expect(await mine.json()).toMatchObject({ items: [{ id: body.submission.id, status: "queued", listing: null }] });
+    expect(await (await call("/api/v1/publish/submissions", { headers: { cookie: curator } })).json()).toEqual({ items: [] });
+    expect((await call("/api/v1/publish/submissions")).status).toBe(401);
   });
 
   it("rejects invalid names and cross-site cookie posts", async () => {
@@ -185,6 +191,7 @@ describe("curation API", () => {
         "/api/v1/packages/{name}/versions",
         "/api/v1/packages/{name}/install",
         "/api/v1/publish/submit",
+        "/api/v1/publish/submissions",
         "/api/v1/publish/submissions/{id}",
         "/api/v1/curation/packages/{name}/status",
         "/api/v1/curation/packages/{name}/featured",

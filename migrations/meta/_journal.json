@@ -50,6 +50,13 @@
       "when": 1798193513354,
       "tag": "0006_packages_fts_package_id",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798193848780,
+      "tag": "0007_package_submissions_submitter_index",
+      "breakpoints": true
     }
   ]
 }

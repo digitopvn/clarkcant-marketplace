@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type SubmitEvent, type React
 
 import PublishersSection from "./PublishersSection";
 import { describeError, requestJson } from "./request";
+import SubmissionsSection from "./SubmissionsSection";
 import TokensSection from "./TokensSection";
 import { Button, Card, Notice, formatDate, inputClass } from "./ui";
 
@@ -235,6 +236,7 @@ export default function AccountPanel() {
       <PasskeysSection client={client} />
       <TokensSection availableScopes={profile.scopes} />
       <PublishersSection />
+      <SubmissionsSection />
       <RevocableList<DeviceLink>
         title="Linked ClarkCant devices"
         description="ClarkCant apps you linked to this account. Unlinking never touches the local identity on the device."

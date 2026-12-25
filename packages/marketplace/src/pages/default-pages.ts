@@ -250,7 +250,7 @@ const PUBLISH: DefaultPage = {
             "  -d '{\"name\": \"@acme/clock-widget\", \"version\": \"1.0.0\"}'",
             "```",
             "",
-            "The response carries a submission id; `GET /api/v1/publish/submissions/{id}` reports the outcome, including the reason when a version is rejected. The [API reference](/docs/api) documents both calls, and MCP clients can use the `submit_package` tool.",
+            "Your Account page lists what you submitted and what became of each version, including why one failed or is not in ClarkCant's directory. So does `clark-market status`, and `GET /api/v1/publish/submissions/{id}` with the id from the response. The [API reference](/docs/api) documents these calls, and MCP clients can use the `submit_package` tool.",
             "",
             "## 5. Appear in ClarkCant's directory",
             "",

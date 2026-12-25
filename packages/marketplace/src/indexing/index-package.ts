@@ -488,7 +488,8 @@ async function finalize(
         ),
       deps.db
         .update(packageSubmissions)
-        .set({ status: "indexed", error: null, updatedAt: now })
+        // The version is recorded even when the submission asked for "latest", so its submitter sees which one it got.
+        .set({ status: "indexed", version: resolved.version, error: null, updatedAt: now })
         .where(eq(packageSubmissions.id, submissionId)),
     ]);
   } catch (error) {

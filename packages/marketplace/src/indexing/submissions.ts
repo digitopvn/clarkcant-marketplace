@@ -9,6 +9,7 @@ import {
   type AuditActor,
   type IngestMessage,
   type Submission,
+  type SubmissionReport,
 } from "@marketplace/contracts";
 import { packageSubmissions } from "@marketplace/db";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { prepareAuditEvent } from "../audit/audit-writer";
 import type { MarketplaceDeps } from "../deps";
 import { withIdempotency } from "../idempotency/idempotency-store";
 import { parseInput } from "../validation";
+import { toSubmission, toSubmissionReport, toSubmissionReports } from "./submission-reports";
 
 type SubmissionRow = typeof packageSubmissions.$inferSelect;
 
@@ -39,18 +41,6 @@ export interface SubmitPackageResult {
   created: boolean;
 }
 
-export function toSubmission(row: SubmissionRow): Submission {
-  return {
-    id: row.id,
-    packageName: row.packageName,
-    version: row.version,
-    status: row.status,
-    error: row.error,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
-}
-
 /** Sends an index request to the ingest queue; a missing binding is a deployment error, not a silent no-op. */
 export async function enqueueIngest(deps: MarketplaceDeps, message: IngestMessage): Promise<void> {
   if (!deps.queue) throw new MarketplaceError("configuration_error", "the INGEST_QUEUE binding is not configured");
@@ -58,9 +48,9 @@ export async function enqueueIngest(deps: MarketplaceDeps, message: IngestMessag
 }
 
 /**
- * Asks the marketplace to index an npm package version (`packages:submit`). Idempotent twice over: an open
- * submission for the same name and version is returned rather than duplicated, and an `Idempotency-Key` replays
- * the original response.
+ * Asks the marketplace to index an npm package version (`packages:submit`). Idempotent twice over: the caller's own
+ * open submission for the same name and version is returned rather than duplicated, and an `Idempotency-Key` replays
+ * the original response. Another account's submission is never returned: only its submitter and curators see one.
  */
 export async function submitPackage(
   deps: MarketplaceDeps,
@@ -96,6 +86,7 @@ async function createSubmission(
     .from(packageSubmissions)
     .where(
       and(
+        eq(packageSubmissions.submittedBy, userId),
         eq(packageSubmissions.packageName, input.name),
         version === null ? isNull(packageSubmissions.version) : eq(packageSubmissions.version, version),
         inArray(packageSubmissions.status, ["queued", "indexing"]),
@@ -172,12 +163,31 @@ export async function createSystemSubmission(
 }
 
 /** A submission is visible to the account that made it and to curators; to anyone else it does not exist. */
-export async function getSubmission(deps: MarketplaceDeps, actor: Actor, rawId: unknown): Promise<Submission> {
+export async function getSubmission(deps: MarketplaceDeps, actor: Actor, rawId: unknown): Promise<SubmissionReport> {
   const userId = requireUser(actor);
   const id = parseInput(submissionIdSchema, rawId);
   const [row] = await deps.db.select().from(packageSubmissions).where(eq(packageSubmissions.id, id)).limit(1);
   if (!row || (row.submittedBy !== userId && !actorHasScope(actor, "packages:curate"))) {
     throw new MarketplaceError("not_found", `submission "${id}" was not found`);
   }
-  return toSubmission(row);
+  return toSubmissionReport(deps, row);
+}
+
+/** How many of an account's submissions {@link listSubmissions} returns. */
+export const MAX_SUBMISSIONS_LISTED = 50;
+
+/**
+ * The caller's own submissions, newest first, so a publisher can see what happened to each (`account:read` or
+ * `packages:submit`). It is never anyone else's list, whatever the caller's scopes.
+ */
+export async function listSubmissions(deps: MarketplaceDeps, actor: Actor): Promise<SubmissionReport[]> {
+  if (!actorHasScope(actor, "account:read")) requireScope(actor, "packages:submit");
+  const userId = requireUser(actor);
+  const rows = await deps.db
+    .select()
+    .from(packageSubmissions)
+    .where(eq(packageSubmissions.submittedBy, userId))
+    .orderBy(desc(packageSubmissions.createdAt), desc(packageSubmissions.id))
+    .limit(MAX_SUBMISSIONS_LISTED);
+  return toSubmissionReports(deps, rows);
 }

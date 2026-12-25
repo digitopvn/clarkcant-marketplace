@@ -24,6 +24,24 @@ export const submissionSchema = z.object({
 });
 export type Submission = z.infer<typeof submissionSchema>;
 
+/**
+ * What became of an indexed version, so its submitter can tell why the package does or does not show up. Only the
+ * submitter and curators ever receive it, as part of a submission.
+ */
+export const submissionListingSchema = z.object({
+  /** False while the package has no public page: it is not listed yet, or a curator hid or rejected it. */
+  public: z.boolean(),
+  /** The version's place in ClarkCant's directory; null when the package is not public or not measured yet. */
+  directory: z.object({ listed: z.boolean(), reason: z.string().nullable() }).nullable(),
+});
+export type SubmissionListing = z.infer<typeof submissionListingSchema>;
+
+export const submissionReportSchema = submissionSchema.extend({
+  /** Null until the version is indexed. */
+  listing: submissionListingSchema.nullable(),
+});
+export type SubmissionReport = z.infer<typeof submissionReportSchema>;
+
 /** Message placed on the ingest queue. Kept minimal: consumers re-read state from D1 rather than trusting it. */
 export const ingestMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("index-package"), submissionId: z.string().min(1), packageName: packageNameSchema }),

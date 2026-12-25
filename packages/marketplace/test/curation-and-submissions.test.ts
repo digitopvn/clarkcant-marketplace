@@ -44,7 +44,7 @@ describe("package submissions", () => {
     expect(created).toBe(true);
     expect(submission).toMatchObject({ packageName: "@acme/clock", version: "1.2.3", status: "queued", error: null });
     expect(await auditActions()).toEqual(["package.submitted"]);
-    await expect(getSubmission(deps, member, submission.id)).resolves.toEqual(submission);
+    await expect(getSubmission(deps, member, submission.id)).resolves.toEqual({ ...submission, listing: null });
   });
 
   it("returns the open submission instead of duplicating it", async () => {

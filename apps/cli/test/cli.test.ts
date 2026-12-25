@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { createNpmRegistry, indexPackage } from "../../../packages/marketplace/src";
 import { resetDatabase, seedPackage, testDeps } from "../../../packages/marketplace/test/support/seed";
 import { createInProcessSite } from "../../../packages/sdk/test/support/in-process-site";
 import { EXIT, MemoryTokenStore, parsePackageRef, runCli } from "../src";
@@ -165,6 +166,22 @@ describe("account commands", () => {
     expect(submitted.json()).toMatchObject({ created: true, submission: { packageName: "@acme/notes-widget", version: "2.1.0" } });
     expect((await run("submit", "Not A Package")).code).toBe(EXIT.invalid);
 
+    // What became of each submission, including why one failed.
+    const missing = await run("submit", "@acme/missing-widget", "--json");
+    const { submission } = missing.json<{ submission: { id: string } }>();
+    await indexPackage(
+      testDeps(),
+      { submissionId: submission.id, packageName: "@acme/missing-widget" },
+      { registry: createNpmRegistry({ fetch: async () => new Response("{}", { status: 404 }) }) },
+    );
+    const listed = await run("status");
+    expect(listed.code).toBe(EXIT.ok);
+    expect(listed.stdout).toContain("@acme/notes-widget@2.1.0  queued");
+    expect(listed.stdout).toMatch(/@acme\/missing-widget {2}failed.*\n {2}reason: package_not_found/);
+    const one = await run("status", submission.id, "--json");
+    expect(one.json()).toMatchObject({ id: submission.id, status: "failed", listing: null });
+    expect((await run("status", `sub_${"0".repeat(26)}`)).code).toBe(EXIT.notFound);
+
     const denied = await run("publish-page", "home", "--json");
     expect(denied.code).toBe(EXIT.auth);
 
@@ -172,6 +189,7 @@ describe("account commands", () => {
     expect(logout.json()).toMatchObject({ status: "logged_out", revoked: true });
     expect(await tokenStore.get(site.origin)).toBeNull();
     expect((await run("whoami")).code).toBe(EXIT.auth);
+    expect((await run("status")).code).toBe(EXIT.auth);
   }, 30_000);
 
   it("publishes the latest page draft for an admin and refuses a stale one", async () => {
