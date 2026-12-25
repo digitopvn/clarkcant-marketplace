@@ -19,6 +19,7 @@ import { prepareAuditEvent } from "../audit/audit-writer";
 import type { MarketplaceDeps } from "../deps";
 import { withIdempotency } from "../idempotency/idempotency-store";
 import { parseInput } from "../validation";
+import { NOT_QUEUED_ERROR_TEXT } from "./indexing-errors";
 import { toSubmission, toSubmissionReport, toSubmissionReports } from "./submission-reports";
 
 type SubmissionRow = typeof packageSubmissions.$inferSelect;
@@ -123,7 +124,7 @@ async function createSubmission(
       // Never leave a submission "queued" when nothing will ever pick it up.
       await deps.db
         .update(packageSubmissions)
-        .set({ status: "failed", error: "could not be queued for indexing", updatedAt: deps.now() })
+        .set({ status: "failed", error: NOT_QUEUED_ERROR_TEXT, updatedAt: deps.now() })
         .where(eq(packageSubmissions.id, row.id));
       throw error;
     }

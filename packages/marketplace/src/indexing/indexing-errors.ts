@@ -50,3 +50,19 @@ const REJECTION_PREFIXES = INDEXING_REJECTION_CODES.map((code) => `${code}: `);
 export function isRejectionErrorText(error: string | null): boolean {
   return error !== null && REJECTION_PREFIXES.some((prefix) => error.startsWith(prefix));
 }
+
+/** The error text of a submission that was recorded but never put on the ingest queue. */
+export const NOT_QUEUED_ERROR_TEXT = "could not be queued for indexing";
+
+/** What a submitter is told about a failure that is not one of the above. */
+export const INTERNAL_FAILURE_TEXT = "indexing could not be finished; submit the version again to retry";
+
+/**
+ * The failure reason a submitter may see. Rejections are written for them; any other stored error is whatever the
+ * indexer caught, which can quote SQL with its bound values, so it is replaced. Applied on read, so it also covers
+ * rows stored earlier; the raw text stays in the submission row and the audit log for operators.
+ */
+export function publicFailureText(error: string | null): string | null {
+  if (error === null || error === NOT_QUEUED_ERROR_TEXT || isRejectionErrorText(error)) return error;
+  return INTERNAL_FAILURE_TEXT;
+}

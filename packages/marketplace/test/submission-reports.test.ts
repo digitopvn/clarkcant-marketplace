@@ -1,5 +1,5 @@
 import type { Actor } from "@marketplace/contracts";
-import { packages } from "@marketplace/db";
+import { packageSubmissions, packages } from "@marketplace/db";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -51,6 +51,25 @@ describe("a publisher's own submissions", () => {
     expect(mine[1]?.error).toContain("clarkcant.json");
     // The list is the caller's own, so curators see only theirs too.
     expect(await listSubmissions(deps, curator)).toEqual([]);
+  });
+
+  it("shows rejections as they are and never an internal error, on rows stored earlier too", async () => {
+    const internal = 'indexing failed after retries: Failed query: insert into "package_versions" values (?, ?) params: pv_1,secret-value';
+    const rejection = "manifest_missing: the package has no clarkcant.json at its root";
+    const stored = [internal, rejection, "could not be queued for indexing", "D1_ERROR: database is locked"];
+    const ids: string[] = [];
+    for (const [index, error] of stored.entries()) {
+      const { id } = await submit(publisher, `package-${String(index)}`);
+      await deps.db.update(packageSubmissions).set({ status: "failed", error }).where(eq(packageSubmissions.id, id));
+      ids.push(id);
+    }
+    const generic = "indexing could not be finished; submit the version again to retry";
+    const expected = [generic, rejection, "could not be queued for indexing", generic];
+
+    const shown = await Promise.all(ids.map(async (id) => (await getSubmission(deps, publisher, id)).error));
+    expect(shown).toEqual(expected);
+    const listed = new Map((await listSubmissions(deps, publisher)).map((item) => [item.id, item.error]));
+    expect(ids.map((id) => listed.get(id))).toEqual(expected);
   });
 
   it("needs a signed-in account with account:read or packages:submit", async () => {

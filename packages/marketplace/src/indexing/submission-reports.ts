@@ -6,6 +6,7 @@ import { MAX_IN_LIST_PARAMETERS, chunked } from "../d1-limits";
 import type { MarketplaceDeps } from "../deps";
 import { directoryStatusesOf, type StoredVersionRef } from "../directory/directory-status";
 import { isPubliclyVisible } from "../packages/package-rows";
+import { publicFailureText } from "./indexing-errors";
 
 type SubmissionRow = typeof packageSubmissions.$inferSelect;
 
@@ -15,7 +16,7 @@ export function toSubmission(row: SubmissionRow): Submission {
     packageName: row.packageName,
     version: row.version,
     status: row.status,
-    error: row.error,
+    error: publicFailureText(row.error),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

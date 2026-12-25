@@ -130,9 +130,10 @@ refers to it), and search is consistent because the FTS table lives in D1.
   plus `request_failed` (unhandled errors, with the request id), `rate_limited`, `rate_limit_binding_missing` and
   `rate_limit_check_failed`. Query strings are never logged. Filter by `requestId` to join a user report (every
   response carries `x-request-id`) to its logs.
-- **Indexing**: failed submissions keep their rejection code (`GET /api/v1/publish/submissions/{id}`); messages that
-  exhaust retries land in the ingest dead-letter queue. Workflow runs are visible in the dashboard
-  (Workers > Workflows).
+- **Indexing**: failed submissions keep their rejection code (`GET /api/v1/publish/submissions/{id}`). Any other
+  failure is shown to the submitter only as a generic sentence; the text the indexer caught is in
+  `package_submissions.error` and in the `package.index_failed` audit event. Messages that exhaust retries land in the
+  ingest dead-letter queue. Workflow runs are visible in the dashboard (Workers > Workflows).
 - **Alerts worth setting**: health not 200, a rise in `request_failed` or 5xx, any `rate_limit_binding_missing`,
   and a non-empty dead-letter queue.
 - **Jobs CPU budget**: `apps/jobs/wrangler.jsonc` pins `limits.cpu_ms` to 30000 in every environment (Workers Paid
