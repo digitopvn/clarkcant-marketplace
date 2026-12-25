@@ -841,6 +841,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publish/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your submissions and what became of them (`account:read` or `packages:submit`)
+         * @description The caller's own submissions, newest first, at most 50. `error` says why indexing failed; once a version is indexed, `listing` says whether the package is public and why the version is not in ClarkCant's directory.
+         */
+        get: operations["listSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publish/submissions/{id}": {
         parameters: {
             query?: never;
@@ -848,7 +868,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Status of one submission (visible to its submitter and to curators) */
+        /**
+         * Status of one submission (visible to its submitter and to curators)
+         * @description The submitter needs `account:read` or `packages:submit`; `packages:curate` reads anyone's submission.
+         */
         get: operations["getSubmission"];
         put?: never;
         post?: never;
@@ -869,7 +892,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the marketplace to index an npm package version (`packages:submit`)
-         * @description Queues indexing of `name@version` (or the `latest` dist-tag when `version` is omitted). Idempotent: an open submission for the same name and version is returned rather than duplicated, and `Idempotency-Key` replays the first response. Poll `GET /publish/submissions/{id}` for the outcome.
+         * @description Queues indexing of `name@version` (or the `latest` dist-tag when `version` is omitted). Idempotent: your own open submission for the same name and version is returned rather than duplicated, and `Idempotency-Key` replays the first response. Poll `GET /publish/submissions/{id}` for the outcome.
          */
         post: operations["submitPackage"];
         delete?: never;
@@ -1012,6 +1035,27 @@ export interface components {
                 publishedAt: string;
                 tarballSha512Verified: boolean;
                 version: string;
+            }[];
+        };
+        SubmissionList: {
+            items: {
+                /** Format: date-time */
+                createdAt: string;
+                error: string | null;
+                id: string;
+                listing: {
+                    directory: {
+                        listed: boolean;
+                        reason: string | null;
+                    } | null;
+                    public: boolean;
+                } | null;
+                packageName: string;
+                /** @enum {string} */
+                status: "queued" | "indexing" | "indexed" | "failed";
+                /** Format: date-time */
+                updatedAt: string;
+                version: string | null;
             }[];
         };
         SubmitPackageResult: {
@@ -9060,6 +9104,77 @@ export interface operations {
             };
         };
     };
+    listSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submissions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionList"];
+                };
+            };
+            /** @description No credential (`unauthorized`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "rate_limited" | "configuration_error" | "not_implemented" | "internal_error";
+                            details?: unknown;
+                            message: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Missing scope or cross-site request (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "rate_limited" | "configuration_error" | "not_implemented" | "internal_error";
+                            details?: unknown;
+                            message: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Server error, including a missing ingest queue binding (`configuration_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "rate_limited" | "configuration_error" | "not_implemented" | "internal_error";
+                            details?: unknown;
+                            message: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getSubmission: {
         parameters: {
             query?: never;
@@ -9082,6 +9197,13 @@ export interface operations {
                         createdAt: string;
                         error: string | null;
                         id: string;
+                        listing: {
+                            directory: {
+                                listed: boolean;
+                                reason: string | null;
+                            } | null;
+                            public: boolean;
+                        } | null;
                         packageName: string;
                         /** @enum {string} */
                         status: "queued" | "indexing" | "indexed" | "failed";
@@ -9110,6 +9232,23 @@ export interface operations {
             };
             /** @description No credential (`unauthorized`) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "rate_limited" | "configuration_error" | "not_implemented" | "internal_error";
+                            details?: unknown;
+                            message: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Missing scope or cross-site request (`forbidden`) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9223,7 +9362,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Missing `packages:submit` scope or cross-site request (`forbidden`) */
+            /** @description Missing scope or cross-site request (`forbidden`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9382,4 +9521,4 @@ export interface operations {
 }
 
 /** SHA-256 of the OpenAPI document these types were generated from (without `servers`). */
-export const OPENAPI_DOCUMENT_SHA256 = "235f0038298d08b3987477cde0db76cdd9f81412d3db5fcc9088eff1a33f6542";
+export const OPENAPI_DOCUMENT_SHA256 = "e3b4d86640aa112c475a07d3a440eebb7c436ded995598449aa4c97f80693394";

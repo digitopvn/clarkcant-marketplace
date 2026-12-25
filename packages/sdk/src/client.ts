@@ -233,6 +233,12 @@ export class MarketplaceClient {
     return this.unwrap(this.raw.GET("/api/v1/publish/submissions/{id}", { params: { path: { id } } }));
   }
 
+  /** The caller's own submissions, newest first. */
+  async listSubmissions(): Promise<Submission[]> {
+    const { items } = await this.unwrap(this.raw.GET("/api/v1/publish/submissions"));
+    return items;
+  }
+
   // --- Account ------------------------------------------------------------------------------------------------
 
   me(): Promise<AccountProfile> {

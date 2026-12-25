@@ -393,6 +393,27 @@ test.describe("accessibility and layout", () => {
     });
   }
 
+  test("long package text without spaces wraps instead of widening the page", async ({ page, request }) => {
+    const detail = await firstPackagePath(request);
+    test.skip(!detail, "No indexed package (run `pnpm index:local`)");
+    await page.setViewportSize({ width: 320, height: 700 });
+    // Names, descriptions and publishers are written by package authors, so every place that shows them must break them.
+    const surfaces: [string, string][] = [
+      ["/", "article h3 a, article p, .pe-card-title a, .pe-card-text, .pe-card-meta"],
+      ["/packages", "article h3 a, article p"],
+      [detail ?? "/", "main h1, main header > p, main header li"],
+    ];
+    for (const [path, selector] of surfaces) {
+      await page.goto(path);
+      const filled = await page.locator(selector).evaluateAll((elements) => {
+        for (const element of elements) element.textContent = `https://example.com/${"a".repeat(400)}`;
+        return elements.length;
+      });
+      expect(filled, `${path} shows no package text to check`).toBeGreaterThan(0);
+      await expectFitsWidth(page, 320);
+    }
+  });
+
   test("the package listing reflows at 320px and applies a filter picked with a pointer", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto("/packages", { waitUntil: "networkidle" });

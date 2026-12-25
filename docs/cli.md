@@ -33,6 +33,7 @@ Environment variables:
 | `logout` | stored login | Ends the session server-side (best effort) and deletes the stored token |
 | `whoami` | login | The account's email, role and scopes |
 | `submit <name>[@version]` | `packages:submit` | Queues an npm package version for indexing |
+| `status [submission]` | `account:read` or `packages:submit` | Your recent submissions (or one): status, why indexing failed, and why an indexed version is not in ClarkCant's directory. Looking one up by id works for its submitter and for curators |
 | `publish-page <slug\|id>` | `pages:publish` (admin) | Publishes the page's latest draft, guarded by the draft revision (`If-Match`) |
 
 `publish-page` reports `already live` when the draft is the live revision. If someone saves a newer draft between

@@ -19,7 +19,7 @@ import {
 } from "@marketplace/db";
 import { MarkdownInputTooLargeError, renderMarkdownToSafeHtml } from "@marketplace/markdown";
 import { MediaRejectedError, storeGeneratedMedia, storeUntrustedImage, type MediaDeps } from "@marketplace/media";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 
 import { prepareAuditEvent } from "../audit/audit-writer";
 import { D1_MAX_BOUND_PARAMETERS, chunked } from "../d1-limits";
@@ -144,6 +144,16 @@ async function chooseCategory(deps: MarketplaceDeps, keywords: string[], manifes
   return hasWidget && known.has("widgets") ? "widgets" : null;
 }
 
+/** The ClarkCant package ids an npm package's indexed versions declare; none for a package not listed yet. */
+async function listedManifestIds(deps: MarketplaceDeps, packageId: string | undefined): Promise<Set<string>> {
+  if (packageId === undefined) return new Set();
+  const rows = await deps.db
+    .selectDistinct({ id: sql<unknown>`json_extract(${packageVersions.manifest}, '$.id')` })
+    .from(packageVersions)
+    .where(eq(packageVersions.packageId, packageId));
+  return new Set(rows.flatMap((row) => (typeof row.id === "string" ? [row.id] : [])));
+}
+
 async function ingestVersion(deps: MarketplaceDeps, registry: NpmRegistry, resolved: ResolvedVersion): Promise<IngestOutcome> {
   const [existingPackage] = await deps.db
     .select({ id: packages.id })
@@ -172,7 +182,11 @@ async function ingestVersion(deps: MarketplaceDeps, registry: NpmRegistry, resol
   const tarball = await registry.fetchTarball(resolved.tarballUrl);
   const verification = await verifyTarballIntegrity(tarball, resolved.integrity);
   const archive = await readPackageArchive(tarball);
-  const manifest = validateManifest(archive.manifestText, resolved.version);
+  const manifest = validateManifest(
+    archive.manifestText,
+    resolved.version,
+    await listedManifestIds(deps, existingPackage?.id),
+  );
   const versionId = deps.ids("pv");
   const artifact = await measureVersionArtifact(deps, versionId, manifest.raw, tarball);
   const { readmeMd, readmeHtml, omitted: readmeOmitted } = renderReadme(
@@ -364,11 +378,11 @@ function securityChecks(
 }
 
 async function ensureSocialCard(deps: MarketplaceDeps, versionId: string): Promise<void> {
-  const [existing] = await deps.db
+  const existingCard = deps.db
     .select({ id: packagePreviews.id })
     .from(packagePreviews)
-    .where(and(eq(packagePreviews.packageVersionId, versionId), eq(packagePreviews.kind, "social_card")))
-    .limit(1);
+    .where(and(eq(packagePreviews.packageVersionId, versionId), eq(packagePreviews.kind, "social_card")));
+  const [existing] = await existingCard.limit(1);
   if (existing) return;
 
   const [row] = await deps.db
@@ -393,14 +407,22 @@ async function ensureSocialCard(deps: MarketplaceDeps, versionId: string): Promi
     width: SOCIAL_CARD_WIDTH,
     height: SOCIAL_CARD_HEIGHT,
   });
-  await deps.db.insert(packagePreviews).values({
-    id: deps.ids("ppv"),
-    packageVersionId: versionId,
-    kind: "social_card",
-    mediaId: record.id,
-    alt: `${displayName} ${row.version} social card`,
-    position: 1000,
-  });
+  // Two jobs can index one version at once (two accounts submitting it), and both find no card above. The card is
+  // checked again inside the insert itself, one statement, so only the first of them adds a row. Both rendered the
+  // same bytes, which the media store keeps once.
+  await deps.db.insert(packagePreviews).select(
+    deps.db
+      .select({
+        id: sql`${deps.ids("ppv")}`.as("id"),
+        packageVersionId: sql`${versionId}`.as("package_version_id"),
+        kind: sql`${"social_card"}`.as("kind"),
+        mediaId: sql`${record.id}`.as("media_id"),
+        alt: sql`${`${displayName} ${row.version} social card`}`.as("alt"),
+        position: sql`${1000}`.as("position"),
+      })
+      .from(packageVersions)
+      .where(and(eq(packageVersions.id, versionId), notExists(existingCard))),
+  );
 }
 
 async function finalize(
@@ -488,7 +510,8 @@ async function finalize(
         ),
       deps.db
         .update(packageSubmissions)
-        .set({ status: "indexed", error: null, updatedAt: now })
+        // The version is recorded even when the submission asked for "latest", so its submitter sees which one it got.
+        .set({ status: "indexed", version: resolved.version, error: null, updatedAt: now })
         .where(eq(packageSubmissions.id, submissionId)),
     ]);
   } catch (error) {

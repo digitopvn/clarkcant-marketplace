@@ -75,7 +75,7 @@ component. Muted and faint text meet 4.5:1 on `--bg` in both themes; keep it tha
 ## Voice
 
 - Plain, specific, second person where it helps ("ClarkCant asks for consent at install time").
-- Calls to action are verb + object ("Browse packages", "Open in ClarkCant", "Copy as Markdown").
+- Calls to action are verb + object ("Browse packages", "Check submissions again", "Copy as Markdown").
 - Empty states say what will appear and when, not "Nothing here".
 - Spaces around inline links in Astro templates are explicit (`{" "}`) because HTML compression drops a line break
   between text and a following element.

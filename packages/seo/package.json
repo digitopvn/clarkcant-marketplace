@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./share": "./src/share.ts",
     "./package-labels": "./src/package-labels.ts",
-    "./paths": "./src/paths.ts"
+    "./paths": "./src/paths.ts",
+    "./ask-clark": "./src/ask-clark.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

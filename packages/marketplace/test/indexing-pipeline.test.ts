@@ -1,5 +1,5 @@
 import type { IngestMessage } from "@marketplace/contracts";
-import { auditEvents, media, packageSubmissions, packageVersions } from "@marketplace/db";
+import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions, packages, packagesFts } from "@marketplace/db";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -21,6 +21,7 @@ import {
   type FetchLike,
   type MarketplaceDeps,
   type NpmRegistry,
+  type StepRunner,
 } from "../src";
 import { validateManifest } from "../src/indexing/manifest-validation";
 import {
@@ -254,6 +255,97 @@ describe("rejections are recorded with a reason", () => {
   });
 });
 
+describe("package ids", () => {
+  const BEFORE = new Date("2026-09-01T00:00:00.000Z");
+
+  /** The example package as it was listed at 1.0.0 before the marketplace restricted ids, under `id`. */
+  async function listedUnder(id: string): Promise<void> {
+    await deps.db.insert(packages).values({ id: "pkg_before", name: FIXTURE_NAME, displayName: "Frame", latestVersion: "1.0.0" });
+    await deps.db.insert(packageVersions).values({
+      id: "pv_before",
+      packageId: "pkg_before",
+      version: "1.0.0",
+      manifest: { id, version: "1.0.0" },
+      npmIntegrity: "sha512-before",
+      publishedAt: BEFORE,
+      indexedAt: BEFORE,
+    });
+  }
+
+  it("refuses a new listing whose id is not a reverse-DNS name, without repeating the id", async () => {
+    const name = "@clarkcant/example-sentence-id";
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "sentenceId" }]), name);
+    expect(result).toMatchObject({ status: "rejected", code: "manifest_invalid" });
+    const reason = result.status === "rejected" ? result.reason : "";
+    expect(reason).toContain("id must be a reverse-DNS name such as com.example.notes");
+    expect(reason).not.toContain("delete my files");
+    expect(await deps.db.select().from(packageVersions)).toEqual([]);
+  });
+
+  it("still indexes new versions of a package listed under another kind of id", async () => {
+    await listedUnder("frame-widget");
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "shortIdNextVersion" }]));
+    expect(result).toMatchObject({ status: "indexed", version: "1.2.0" });
+  });
+
+  it("does not let a listed package change to an id that is not a reverse-DNS name", async () => {
+    await listedUnder("com.example.frame");
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "shortIdNextVersion" }]));
+    expect(result).toMatchObject({ status: "rejected", code: "manifest_invalid" });
+  });
+});
+
+describe("two accounts submitting the same version", () => {
+  it("gives the version one social card when both jobs make it at the same time", async () => {
+    const registry = await fixtureRegistry([{ variant: "valid" }]);
+    const jobs = [await queueSubmission(FIXTURE_NAME), await queueSubmission(FIXTURE_NAME)];
+    // As Workflows run them: a failed step is retried once, and both jobs reach the social card step together.
+    let arrived = 0;
+    let release: () => void = () => undefined;
+    const together = new Promise<void>((resolve) => (release = resolve));
+    const runStep: StepRunner = async (name, run) => {
+      if (name === "social card") {
+        arrived += 1;
+        if (arrived === jobs.length) release();
+        await together;
+      }
+      return run().catch(() => run());
+    };
+
+    const results = await Promise.all(
+      jobs.map((submissionId) => indexPackage(deps, { submissionId, packageName: FIXTURE_NAME }, { registry, runStep })),
+    );
+    expect(results.map((result) => result.status)).toEqual(["indexed", "indexed"]);
+    const cards = await deps.db.select().from(packagePreviews).where(eq(packagePreviews.kind, "social_card"));
+    expect(cards).toHaveLength(1);
+  });
+});
+
+describe("the search document backfill migration", () => {
+  async function runBackfill(): Promise<void> {
+    const migration = env.TEST_MIGRATIONS.find((entry) => entry.name === "0006_packages_fts_package_id.sql");
+    if (!migration) throw new Error("the backfill migration is missing");
+    for (const query of migration.queries) await env.DB.prepare(query).run();
+  }
+
+  async function keywords(): Promise<string[]> {
+    const [document] = await deps.db.select({ keywords: packagesFts.keywords }).from(packagesFts);
+    return (document?.keywords ?? "").split(" ").filter(Boolean);
+  }
+
+  it("adds the package id once, however often it runs", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    const current = await keywords();
+    const id = "cc.clarkcant.example-frame-widget";
+    expect(current.filter((word) => word === id)).toHaveLength(1);
+
+    await deps.db.update(packagesFts).set({ keywords: current.filter((word) => word !== id).join(" ") });
+    await runBackfill();
+    await runBackfill();
+    expect(await keywords()).toEqual(current);
+  });
+});
+
 describe("discovery and the ingest queue", () => {
   function recordingQueue(): { queue: Queue<IngestMessage>; sent: IngestMessage[] } {
     const sent: IngestMessage[] = [];
@@ -296,5 +388,31 @@ describe("discovery and the ingest queue", () => {
     );
     expect(started).toEqual([{ submissionId, packageName: FIXTURE_NAME }]);
     expect(await submissionRow(submissionId)).toMatchObject({ status: "queued", workflowId: submissionId });
+  });
+});
+
+describe("searching for the ClarkCant package id", () => {
+  const PACKAGE_ID = "cc.clarkcant.example-frame-widget";
+  const found = async (q: string) => (await searchPackages(deps, { q })).items.map((item) => item.name);
+
+  it("finds a package by the id its manifest declares, which is the id ClarkCant shows", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    expect(await found(PACKAGE_ID)).toEqual([FIXTURE_NAME]);
+    expect(await found("cc.clarkcant.example-fra")).toEqual([FIXTURE_NAME]);
+    expect((await listPackages(deps, { q: PACKAGE_ID })).items.map((item) => item.name)).toEqual([FIXTURE_NAME]);
+    expect(await found("cc.clarkcant.another-widget")).toEqual([]);
+  });
+
+  it("adds the id to search documents written before they carried it", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    // A search document as it was written before: nothing in it names the package id.
+    await env.DB.prepare("update packages_fts set keywords = 'clarkcant'").run();
+    expect(await found(PACKAGE_ID)).toEqual([]);
+
+    const backfill = env.TEST_MIGRATIONS.find((migration) => migration.name.includes("packages_fts_package_id"));
+    expect(backfill, "the backfill migration is committed").toBeDefined();
+    for (const query of backfill?.queries ?? []) await env.DB.prepare(query).run();
+
+    expect(await found(PACKAGE_ID)).toEqual([FIXTURE_NAME]);
   });
 });

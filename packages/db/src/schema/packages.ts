@@ -222,5 +222,6 @@ export const packageSubmissions = sqliteTable(
   (table) => [
     index("package_submissions_name_idx").on(table.packageName, table.createdAt),
     index("package_submissions_status_idx").on(table.status),
+    index("package_submissions_submitter_idx").on(table.submittedBy, table.createdAt),
   ],
 );

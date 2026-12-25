@@ -5,6 +5,7 @@ import {
   pollDeviceToken,
   requestDeviceCode,
   type MarketplaceClient,
+  type Submission,
 } from "@marketplace/sdk";
 import { Command, CommanderError } from "commander";
 
@@ -118,6 +119,27 @@ function checkedOrigin(apiUrl: string): string {
     `refusing --api-url ${url.protocol}//${url.host}: use https (plain http is allowed only for localhost, *.localhost, 127.0.0.1 and [::1])`,
     EXIT.usage,
   );
+}
+
+/** Where an indexed version shows up, in the words of the account page. */
+function listingLine(listing: NonNullable<Submission["listing"]>, version: string | null): string {
+  if (!listing.public) return "not public on the marketplace: it is not listed, or a curator hid or rejected it";
+  if (!listing.directory) {
+    return version === null
+      ? "on the marketplace; this submission did not record which version it indexed, so its directory status is unknown"
+      : "on the marketplace; ClarkCant's directory has not checked this version yet";
+  }
+  if (listing.directory.listed) return "on the marketplace and in ClarkCant's directory";
+  return `not in ClarkCant's directory: ${listing.directory.reason}`;
+}
+
+function describeSubmission(submission: Submission): string {
+  const label = `${submission.packageName}${submission.version ? `@${submission.version}` : ""}`;
+  return [
+    `${label}  ${submission.status}  (${submission.id}, ${submission.updatedAt})`,
+    ...(submission.status === "failed" && submission.error ? [`  reason: ${submission.error}`] : []),
+    ...(submission.listing ? [`  ${listingLine(submission.listing, submission.version)}`] : []),
+  ].join("\n");
 }
 
 /**
@@ -260,7 +282,32 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       const result = await client.submitPackage(parsePackageRef(ref));
       const { submission } = result;
       const label = `${submission.packageName}${submission.version ? `@${submission.version}` : ""}`;
-      print(`${result.created ? "Submitted" : "Already queued"} ${label}: ${submission.status} (${submission.id})`, result);
+      print(
+        `${result.created ? "Submitted" : "Already queued"} ${label}: ${submission.status} (${submission.id})\n` +
+          `See what became of it: ${CLI_NAME} status ${submission.id}`,
+        result,
+      );
+    });
+
+  program
+    .command("status")
+    .description("show what became of your submissions")
+    .argument("[submission]", "one submission id (default: your recent submissions)")
+    .action(async (id: string | undefined) => {
+      const { client, token } = context();
+      await requireLogin(token);
+      if (id) {
+        const submission = await client.getSubmission(id);
+        print(describeSubmission(submission), submission);
+        return;
+      }
+      const items = await client.listSubmissions();
+      print(
+        items.length > 0
+          ? items.map(describeSubmission).join("\n")
+          : `You have not submitted any package yet. Run \`${CLI_NAME} submit <name>\`.`,
+        { items },
+      );
     });
 
   program

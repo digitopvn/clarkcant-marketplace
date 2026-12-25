@@ -47,7 +47,7 @@ h3.pe-heading { font-size: var(--step-1, 1.25rem); font-family: var(--font-sans)
 .pe-media figcaption { color: var(--text-faint); font-size: .875rem; margin-top: var(--space-2, .5rem); }
 .pe-size-content { max-width: 48rem; }
 .pe-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5, 1.25rem); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
-.pe-card { height: 100%; display: flex; flex-direction: column; gap: var(--space-2, .5rem); border: 1px solid var(--line); background: var(--card); border-radius: var(--radius, 16px); padding: var(--space-5, 1.25rem); box-shadow: var(--shadow); }
+.pe-card { height: 100%; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: var(--space-2, .5rem); border: 1px solid var(--line); background: var(--card); border-radius: var(--radius, 16px); padding: var(--space-5, 1.25rem); box-shadow: var(--shadow); }
 .pe-card-title { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.15; margin: 0; }
 .pe-card-title a { color: inherit; text-decoration: none; }
 .pe-card-title a:hover { text-decoration: underline; text-underline-offset: 3px; }

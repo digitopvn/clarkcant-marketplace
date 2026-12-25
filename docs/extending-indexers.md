@@ -31,13 +31,14 @@ dead-letter queue (`*-ingest-*-dlq`).
    configured registry (`untrusted_tarball_url` otherwise).
 2. **ingest**: download the tarball (size-capped), verify the registry's sha512 `integrity`
    (`integrity.ts`), untar in memory (`tar-reader.ts`), find and validate the ClarkCant manifest
-   (`manifest-validation.ts`; `schemaVersion` 2 or 1, as ClarkCant reads them), measure the archive's runtime
+   (`manifest-validation.ts`; `schemaVersion` 2 or 1, as ClarkCant reads them, plus the marketplace's own
+   [package id rule](#package-ids)), measure the archive's runtime
    content digest for ClarkCant's directory (`runtime-content-digest.ts`, see [the directory feed](directory-feed.md)),
    sanitize the README, store preview images in R2, and write the immutable version row with its
    `package_version_artifacts` row. An already indexed version is never rewritten; if it has no artifact row yet, it
    is downloaded again only to measure it.
 3. **social card**: render the package card (`social-card.ts`, SVG).
-4. **finalize**: move the latest pointer, refresh the FTS index, close the submission, write the audit record. The
+4. **finalize**: move the latest pointer, refresh the FTS index (which also carries the ClarkCant package id), close the submission, write the audit record. The
    pointer follows npm's `latest` dist-tag but only moves forward in semver order, with a compare-and-set on the
    value it read, so a stale Workflow run that finishes late never rolls it back.
 
@@ -60,6 +61,15 @@ could only repeat the result. The HTML cap keeps the version row well under D1's
 A package that fails a check is rejected with an `IndexingRejectedError` code (`indexing-errors.ts`:
 `package_not_found`, `integrity_mismatch`, `manifest_invalid`, `manifest_too_large`, `tarball_too_large`, `invalid_packument` for a
 malformed tarball URL, …) recorded on the submission; nothing is published.
+
+## Package ids
+
+ClarkCant's manifest contract accepts any string as a package `id`. Ids are shown to people and put into what they say
+to their agent, so the marketplace lists a new npm package only under a reverse-DNS id (`isReverseDnsPackageId` in
+`packages/contracts/src/package-id.ts`). A package already listed under another id keeps publishing under that one.
+The rule sits in `manifest-validation.ts`, not in the mirrored contract, so stored versions stay readable and the
+mirror still reaches ClarkCant's verdicts. The "ask Clark" sentence is offered for a shorter subset
+(`packages/seo/src/ask-clark.ts`).
 
 ## What indexing establishes, and what it does not
 

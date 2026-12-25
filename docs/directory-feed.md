@@ -42,8 +42,10 @@ id, version, names, publisher, facets, per-facet isolations, platforms, `hostApi
 | `digest`, `sizeBytes` | The runtime content digest and the total bytes of the archive's regular files, measured at index time (below) |
 | `preview.imageUrl` | The first stored preview image, as an absolute URL on `PUBLIC_SITE_URL` |
 
-A version is left out, with the reason shown on the package page (`latest.directory` on `GET /api/v1/packages/{name}`),
-when its manifest names no `publisher`, when its archive has no digest, or when another package holds its id.
+A version is left out when its manifest names no `publisher`, when its archive has no digest, or when another package
+holds its id. The reason for the latest version is shown in the Install panel of the package page and its Markdown twin
+(`latest.directory` on `GET /api/v1/packages/{name}`). Whoever submitted a version also sees it on their account page
+and in `clark-market status` (`GET /api/v1/publish/submissions`).
 
 ## Runtime content digest
 

@@ -131,6 +131,7 @@ describe("MarketplaceClient writes", () => {
     await client.submitPackage({ name: "@acme/other-widget" });
     expect(seen.at(-1)?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect((await client.getSubmission(first.submission.id)).id).toBe(first.submission.id);
+    expect((await client.listSubmissions()).map((item) => item.id)).toContain(first.submission.id);
   });
 
   it("publishes a page draft only for the expected revision", async () => {

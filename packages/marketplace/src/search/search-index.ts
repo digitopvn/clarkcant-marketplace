@@ -2,6 +2,7 @@ import { packageFacets, packageVersions, packages, packagesFts, publishers } fro
 import { and, eq } from "drizzle-orm";
 
 import type { MarketplaceDeps } from "../deps";
+import { manifestIdOf } from "../directory/version-artifacts";
 
 /**
  * Write-through maintenance of `packages_fts`. Commands that change a package's searchable text (indexing, an
@@ -33,16 +34,23 @@ export async function syncPackageSearchDocument(deps: MarketplaceDeps, packageId
     return;
   }
 
+  const isLatest = and(eq(packageVersions.packageId, packageId), eq(packageVersions.version, row.latestVersion ?? ""));
+  const [latest] = row.latestVersion
+    ? await deps.db.select({ manifest: packageVersions.manifest }).from(packageVersions).where(isLatest).limit(1)
+    : [];
   const facetRows = row.latestVersion
     ? await deps.db
         .select({ kind: packageFacets.kind, isolation: packageFacets.isolation })
         .from(packageFacets)
         .innerJoin(packageVersions, eq(packageVersions.id, packageFacets.packageVersionId))
-        .where(and(eq(packageVersions.packageId, packageId), eq(packageVersions.version, row.latestVersion)))
+        .where(isLatest)
     : [];
 
   const facets = [...new Set(facetRows.flatMap((facet) => [facet.kind, facet.isolation]))].join(" ");
-  const keywords = Array.isArray(row.keywords) ? row.keywords.join(" ") : "";
+  // The ClarkCant package id is what ClarkCant shows and installs by, so people search for it.
+  const keywords = [...(Array.isArray(row.keywords) ? row.keywords : []), manifestIdOf(latest?.manifest) ?? ""]
+    .filter(Boolean)
+    .join(" ");
   const publisher = [row.publisherName, row.publisherSlug].filter(Boolean).join(" ");
 
   await deps.db.batch([
