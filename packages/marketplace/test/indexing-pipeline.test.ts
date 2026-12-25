@@ -1,5 +1,5 @@
 import type { IngestMessage } from "@marketplace/contracts";
-import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions } from "@marketplace/db";
+import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions, packagesFts } from "@marketplace/db";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -278,6 +278,31 @@ describe("two accounts submitting the same version", () => {
     expect(results.map((result) => result.status)).toEqual(["indexed", "indexed"]);
     const cards = await deps.db.select().from(packagePreviews).where(eq(packagePreviews.kind, "social_card"));
     expect(cards).toHaveLength(1);
+  });
+});
+
+describe("the search document backfill migration", () => {
+  async function runBackfill(): Promise<void> {
+    const migration = env.TEST_MIGRATIONS.find((entry) => entry.name === "0006_packages_fts_package_id.sql");
+    if (!migration) throw new Error("the backfill migration is missing");
+    for (const query of migration.queries) await env.DB.prepare(query).run();
+  }
+
+  async function keywords(): Promise<string[]> {
+    const [document] = await deps.db.select({ keywords: packagesFts.keywords }).from(packagesFts);
+    return (document?.keywords ?? "").split(" ").filter(Boolean);
+  }
+
+  it("adds the package id once, however often it runs", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    const current = await keywords();
+    const id = "cc.clarkcant.example-frame-widget";
+    expect(current.filter((word) => word === id)).toHaveLength(1);
+
+    await deps.db.update(packagesFts).set({ keywords: current.filter((word) => word !== id).join(" ") });
+    await runBackfill();
+    await runBackfill();
+    expect(await keywords()).toEqual(current);
   });
 });
 
