@@ -1,5 +1,5 @@
 import type { IngestMessage } from "@marketplace/contracts";
-import { auditEvents, media, packageSubmissions, packageVersions } from "@marketplace/db";
+import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions } from "@marketplace/db";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -21,6 +21,7 @@ import {
   type FetchLike,
   type MarketplaceDeps,
   type NpmRegistry,
+  type StepRunner,
 } from "../src";
 import { validateManifest } from "../src/indexing/manifest-validation";
 import {
@@ -251,6 +252,32 @@ describe("rejections are recorded with a reason", () => {
     await expect(indexPackage(deps, { submissionId, packageName: FIXTURE_NAME }, { registry: down })).rejects.toThrow();
     expect(await submissionRow(submissionId)).toMatchObject({ status: "failed" });
     expect(await auditActions()).toContain("package.index_failed");
+  });
+});
+
+describe("two accounts submitting the same version", () => {
+  it("gives the version one social card when both jobs make it at the same time", async () => {
+    const registry = await fixtureRegistry([{ variant: "valid" }]);
+    const jobs = [await queueSubmission(FIXTURE_NAME), await queueSubmission(FIXTURE_NAME)];
+    // As Workflows run them: a failed step is retried once, and both jobs reach the social card step together.
+    let arrived = 0;
+    let release: () => void = () => undefined;
+    const together = new Promise<void>((resolve) => (release = resolve));
+    const runStep: StepRunner = async (name, run) => {
+      if (name === "social card") {
+        arrived += 1;
+        if (arrived === jobs.length) release();
+        await together;
+      }
+      return run().catch(() => run());
+    };
+
+    const results = await Promise.all(
+      jobs.map((submissionId) => indexPackage(deps, { submissionId, packageName: FIXTURE_NAME }, { registry, runStep })),
+    );
+    expect(results.map((result) => result.status)).toEqual(["indexed", "indexed"]);
+    const cards = await deps.db.select().from(packagePreviews).where(eq(packagePreviews.kind, "social_card"));
+    expect(cards).toHaveLength(1);
   });
 });
 

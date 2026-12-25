@@ -19,7 +19,7 @@ import {
 } from "@marketplace/db";
 import { MarkdownInputTooLargeError, renderMarkdownToSafeHtml } from "@marketplace/markdown";
 import { MediaRejectedError, storeGeneratedMedia, storeUntrustedImage, type MediaDeps } from "@marketplace/media";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 
 import { prepareAuditEvent } from "../audit/audit-writer";
 import { D1_MAX_BOUND_PARAMETERS, chunked } from "../d1-limits";
@@ -364,11 +364,11 @@ function securityChecks(
 }
 
 async function ensureSocialCard(deps: MarketplaceDeps, versionId: string): Promise<void> {
-  const [existing] = await deps.db
+  const existingCard = deps.db
     .select({ id: packagePreviews.id })
     .from(packagePreviews)
-    .where(and(eq(packagePreviews.packageVersionId, versionId), eq(packagePreviews.kind, "social_card")))
-    .limit(1);
+    .where(and(eq(packagePreviews.packageVersionId, versionId), eq(packagePreviews.kind, "social_card")));
+  const [existing] = await existingCard.limit(1);
   if (existing) return;
 
   const [row] = await deps.db
@@ -393,14 +393,22 @@ async function ensureSocialCard(deps: MarketplaceDeps, versionId: string): Promi
     width: SOCIAL_CARD_WIDTH,
     height: SOCIAL_CARD_HEIGHT,
   });
-  await deps.db.insert(packagePreviews).values({
-    id: deps.ids("ppv"),
-    packageVersionId: versionId,
-    kind: "social_card",
-    mediaId: record.id,
-    alt: `${displayName} ${row.version} social card`,
-    position: 1000,
-  });
+  // Two jobs can index one version at once (two accounts submitting it), and both find no card above. The card is
+  // checked again inside the insert itself, one statement, so only the first of them adds a row. Both rendered the
+  // same bytes, which the media store keeps once.
+  await deps.db.insert(packagePreviews).select(
+    deps.db
+      .select({
+        id: sql`${deps.ids("ppv")}`.as("id"),
+        packageVersionId: sql`${versionId}`.as("package_version_id"),
+        kind: sql`${"social_card"}`.as("kind"),
+        mediaId: sql`${record.id}`.as("media_id"),
+        alt: sql`${`${displayName} ${row.version} social card`}`.as("alt"),
+        position: sql`${1000}`.as("position"),
+      })
+      .from(packageVersions)
+      .where(and(eq(packageVersions.id, versionId), notExists(existingCard))),
+  );
 }
 
 async function finalize(
