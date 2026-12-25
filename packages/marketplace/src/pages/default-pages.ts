@@ -227,7 +227,7 @@ const PUBLISH: DefaultPage = {
             '- `keywords` must include `"clarkcant"` (or `"clarkcant-widget"`): those are what the marketplace searches npm for.',
             "- npm install scripts (`preinstall`, `install`, `postinstall`, `prepare`) are recorded and shown as a warning on the package page.",
             "",
-            "ClarkCant's packaging convention goes further. `clark widget pack` will check it and write the tarball for you to publish with `npm publish dist/<file>.tgz` once [digitopvn/clarkcant#465](https://github.com/digitopvn/clarkcant/pull/465) lands; until then, follow it by hand and run `npm publish`:",
+            "ClarkCant's packaging convention goes further. `clark widget pack` checks it and writes the tarball, which you publish with `npm publish dist/<file>.tgz`. The rules it checks:",
             "",
             "- `name` is any valid npm package name, and `version` equals the `clarkcant.json` version.",
             "- `license` equals `publisher.license` in `clarkcant.json`.",
