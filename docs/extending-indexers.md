@@ -37,7 +37,7 @@ dead-letter queue (`*-ingest-*-dlq`).
    `package_version_artifacts` row. An already indexed version is never rewritten; if it has no artifact row yet, it
    is downloaded again only to measure it.
 3. **social card**: render the package card (`social-card.ts`, SVG).
-4. **finalize**: move the latest pointer, refresh the FTS index, close the submission, write the audit record. The
+4. **finalize**: move the latest pointer, refresh the FTS index (which also carries the ClarkCant package id), close the submission, write the audit record. The
    pointer follows npm's `latest` dist-tag but only moves forward in semver order, with a compare-and-set on the
    value it read, so a stale Workflow run that finishes late never rolls it back.
 

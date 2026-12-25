@@ -83,7 +83,7 @@ export const USER_TOOLS: readonly MarketplaceTool[] = [
       "Full-text search over indexed ClarkCant packages (widgets, panels, services). Filters combine with AND. " +
       "Returns package summaries and a cursor for the next page.",
     inputSchema: z.object({
-      query: z.string().max(200).optional().describe("Words to match in name, description and keywords"),
+      query: z.string().max(200).optional().describe("Words to match in name, description, keywords and the ClarkCant package id"),
       category: z.string().max(64).optional().describe("Category slug, e.g. `productivity`"),
       kind: z.string().max(32).optional().describe("Facet kind, e.g. `widget`"),
       isolation: isolationClassSchema.optional(),

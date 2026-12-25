@@ -298,3 +298,29 @@ describe("discovery and the ingest queue", () => {
     expect(await submissionRow(submissionId)).toMatchObject({ status: "queued", workflowId: submissionId });
   });
 });
+
+describe("searching for the ClarkCant package id", () => {
+  const PACKAGE_ID = "cc.clarkcant.example-frame-widget";
+  const found = async (q: string) => (await searchPackages(deps, { q })).items.map((item) => item.name);
+
+  it("finds a package by the id its manifest declares, which is the id ClarkCant shows", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    expect(await found(PACKAGE_ID)).toEqual([FIXTURE_NAME]);
+    expect(await found("cc.clarkcant.example-fra")).toEqual([FIXTURE_NAME]);
+    expect((await listPackages(deps, { q: PACKAGE_ID })).items.map((item) => item.name)).toEqual([FIXTURE_NAME]);
+    expect(await found("cc.clarkcant.another-widget")).toEqual([]);
+  });
+
+  it("adds the id to search documents written before they carried it", async () => {
+    await indexFixture(await fixtureRegistry([{ variant: "valid" }]));
+    // A search document as it was written before: nothing in it names the package id.
+    await env.DB.prepare("update packages_fts set keywords = 'clarkcant'").run();
+    expect(await found(PACKAGE_ID)).toEqual([]);
+
+    const backfill = env.TEST_MIGRATIONS.find((migration) => migration.name.includes("packages_fts_package_id"));
+    expect(backfill, "the backfill migration is committed").toBeDefined();
+    for (const query of backfill?.queries ?? []) await env.DB.prepare(query).run();
+
+    expect(await found(PACKAGE_ID)).toEqual([FIXTURE_NAME]);
+  });
+});
