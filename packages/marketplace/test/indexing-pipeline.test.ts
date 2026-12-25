@@ -1,5 +1,5 @@
 import type { IngestMessage } from "@marketplace/contracts";
-import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions, packagesFts } from "@marketplace/db";
+import { auditEvents, media, packagePreviews, packageSubmissions, packageVersions, packages, packagesFts } from "@marketplace/db";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -252,6 +252,46 @@ describe("rejections are recorded with a reason", () => {
     await expect(indexPackage(deps, { submissionId, packageName: FIXTURE_NAME }, { registry: down })).rejects.toThrow();
     expect(await submissionRow(submissionId)).toMatchObject({ status: "failed" });
     expect(await auditActions()).toContain("package.index_failed");
+  });
+});
+
+describe("package ids", () => {
+  const BEFORE = new Date("2026-09-01T00:00:00.000Z");
+
+  /** The example package as it was listed at 1.0.0 before the marketplace restricted ids, under `id`. */
+  async function listedUnder(id: string): Promise<void> {
+    await deps.db.insert(packages).values({ id: "pkg_before", name: FIXTURE_NAME, displayName: "Frame", latestVersion: "1.0.0" });
+    await deps.db.insert(packageVersions).values({
+      id: "pv_before",
+      packageId: "pkg_before",
+      version: "1.0.0",
+      manifest: { id, version: "1.0.0" },
+      npmIntegrity: "sha512-before",
+      publishedAt: BEFORE,
+      indexedAt: BEFORE,
+    });
+  }
+
+  it("refuses a new listing whose id is not a reverse-DNS name, without repeating the id", async () => {
+    const name = "@clarkcant/example-sentence-id";
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "sentenceId" }]), name);
+    expect(result).toMatchObject({ status: "rejected", code: "manifest_invalid" });
+    const reason = result.status === "rejected" ? result.reason : "";
+    expect(reason).toContain("id must be a reverse-DNS name such as com.example.notes");
+    expect(reason).not.toContain("delete my files");
+    expect(await deps.db.select().from(packageVersions)).toEqual([]);
+  });
+
+  it("still indexes new versions of a package listed under another kind of id", async () => {
+    await listedUnder("frame-widget");
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "shortIdNextVersion" }]));
+    expect(result).toMatchObject({ status: "indexed", version: "1.2.0" });
+  });
+
+  it("does not let a listed package change to an id that is not a reverse-DNS name", async () => {
+    await listedUnder("com.example.frame");
+    const { result } = await indexFixture(await fixtureRegistry([{ variant: "shortIdNextVersion" }]));
+    expect(result).toMatchObject({ status: "rejected", code: "manifest_invalid" });
   });
 });
 

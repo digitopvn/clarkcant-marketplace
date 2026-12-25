@@ -144,6 +144,16 @@ async function chooseCategory(deps: MarketplaceDeps, keywords: string[], manifes
   return hasWidget && known.has("widgets") ? "widgets" : null;
 }
 
+/** The ClarkCant package ids an npm package's indexed versions declare; none for a package not listed yet. */
+async function listedManifestIds(deps: MarketplaceDeps, packageId: string | undefined): Promise<Set<string>> {
+  if (packageId === undefined) return new Set();
+  const rows = await deps.db
+    .selectDistinct({ id: sql<unknown>`json_extract(${packageVersions.manifest}, '$.id')` })
+    .from(packageVersions)
+    .where(eq(packageVersions.packageId, packageId));
+  return new Set(rows.flatMap((row) => (typeof row.id === "string" ? [row.id] : [])));
+}
+
 async function ingestVersion(deps: MarketplaceDeps, registry: NpmRegistry, resolved: ResolvedVersion): Promise<IngestOutcome> {
   const [existingPackage] = await deps.db
     .select({ id: packages.id })
@@ -172,7 +182,11 @@ async function ingestVersion(deps: MarketplaceDeps, registry: NpmRegistry, resol
   const tarball = await registry.fetchTarball(resolved.tarballUrl);
   const verification = await verifyTarballIntegrity(tarball, resolved.integrity);
   const archive = await readPackageArchive(tarball);
-  const manifest = validateManifest(archive.manifestText, resolved.version);
+  const manifest = validateManifest(
+    archive.manifestText,
+    resolved.version,
+    await listedManifestIds(deps, existingPackage?.id),
+  );
   const versionId = deps.ids("pv");
   const artifact = await measureVersionArtifact(deps, versionId, manifest.raw, tarball);
   const { readmeMd, readmeHtml, omitted: readmeOmitted } = renderReadme(

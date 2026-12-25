@@ -20,7 +20,9 @@ export type FixtureVariant =
   | "invalidServiceManifest"
   | "maxPermissionRows"
   | "tooManyPermissionRows"
-  | "sameIdOtherName";
+  | "sameIdOtherName"
+  | "sentenceId"
+  | "shortIdNextVersion";
 
 /** One npm package built around a vendored ClarkCant manifest (see `fixture-tarballs.setup.ts`). */
 export interface UpstreamPackage {

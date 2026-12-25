@@ -209,6 +209,7 @@ const PUBLISH: DefaultPage = {
             "}",
             "```",
             "",
+            "- The `id` of a new package is a reverse-DNS name such as `com.acme.clock`: lowercase letters, digits and `-`, two or more parts joined by dots, at most 160 characters. A package already listed under another id can keep publishing under it.",
             "- Each facet's `isolation` must match its kind: `ui` is `isolated-ui`, `tools` is `service`, `skills`, `prompts`, `themes` and `setup` are `declarative`, and `driver` and `voice` are `service` or `trusted-native`.",
             "- A `tools` facet lists the `capabilities` it provides, each with the `tool` it answers to, a `ref` under the package `id`, a `summary` and an `effectCategory`. It declares the origins it reaches and the secrets it needs under `egress`, and an account it signs in to under `connection`. All of it is shown on the package page.",
             "- Unknown fields are rejected, and so is a manifest whose parts do not agree: an origin that is not HTTPS (loopback aside), a credential naming an undeclared secret, a capability needing a scope its connection does not request, a ref outside the package's namespace. The rejection names the field.",

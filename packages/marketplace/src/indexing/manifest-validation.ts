@@ -1,4 +1,6 @@
 import {
+  MAX_PACKAGE_ID_LENGTH,
+  isReverseDnsPackageId,
   readClarkcantManifest,
   type ClarkcantManifest,
   type NormalizedManifest,
@@ -23,10 +25,15 @@ export const MAX_PERMISSION_ROWS = 2048;
  * ClarkCant applies before it reads a manifest. A manifest only describes what a package *requests*; accepting it grants
  * nothing. The manifest's `version` must equal the npm version, so a listing can never describe a different artifact
  * from the one whose integrity was verified.
+ *
+ * One rule is the marketplace's own: ClarkCant accepts any string as a package id, and ids are shown to people and put
+ * into what they say to their agent, so a new listing's id must be a reverse-DNS name. `listedIds` are the ids this npm
+ * package's indexed versions already declare; it may keep one of those, so a listed package can still publish.
  */
 export function validateManifest(
   manifestText: string | null,
   npmVersion: string,
+  listedIds: ReadonlySet<string> = new Set(),
 ): { raw: ClarkcantManifest; normalized: NormalizedManifest; permissions: PermissionRow[] } {
   if (manifestText === null) {
     throw new IndexingRejectedError("manifest_missing", "the package has no clarkcant.json at its root");
@@ -46,6 +53,13 @@ export function validateManifest(
       "manifest_invalid",
       `clarkcant.json does not match the ClarkCant manifest contract (${issues.map((issue) => `${issue.path || "(root)"}: ${issue.message}`).join("; ")})`,
       { issues },
+    );
+  }
+  if (!isReverseDnsPackageId(result.normalized.id) && !listedIds.has(result.normalized.id)) {
+    // The id is left out of the reason: it is the text this rule refuses to pass on.
+    throw new IndexingRejectedError(
+      "manifest_invalid",
+      `clarkcant.json: id must be a reverse-DNS name such as com.example.notes (lowercase letters, digits and "-", two or more parts joined by dots, at most ${String(MAX_PACKAGE_ID_LENGTH)} characters)`,
     );
   }
   if (result.normalized.version !== npmVersion) {
