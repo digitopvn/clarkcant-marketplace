@@ -1,6 +1,7 @@
 import type { Category, CollectionDetail, PackageDetail, PackageInstall, PackageSummary, PackageVersionSummary } from "@marketplace/contracts";
 import { escapeMarkdown, joinMarkdown, mdCode, mdHeading, mdInlineCode, mdLink } from "@marketplace/page-engine";
 
+import { askClarkPrompt } from "./ask-clark";
 import {
   checkLabel,
   checkSummary,
@@ -46,6 +47,16 @@ export interface PackageMarkdownInput {
   versions: readonly PackageVersionSummary[];
 }
 
+/** How to get the latest version into ClarkCant today, or why that is not possible yet. */
+function installGuidance(directory: NonNullable<PackageDetail["latest"]>["directory"]): string {
+  if (!directory) return "ClarkCant's directory has not checked this version yet.";
+  if (!directory.listed) return `Not in ClarkCant's directory: ${escapeMarkdown(directory.reason ?? "no reason recorded")}`;
+  const prompt = directory.packageId === null ? null : askClarkPrompt(directory.packageId);
+  return prompt
+    ? `To install it, ask Clark ${mdInlineCode(prompt)}, then press Install on the result.`
+    : "It is in ClarkCant's directory: ask Clark to find it there by name.";
+}
+
 export function renderPackageMarkdown({ siteUrl, pkg, install, versions }: PackageMarkdownInput): string {
   const latest = pkg.latest;
   const pageUrl = canonicalUrl(siteUrl, packagePath(pkg.name));
@@ -72,10 +83,11 @@ export function renderPackageMarkdown({ siteUrl, pkg, install, versions }: Packa
     ? joinMarkdown([
         mdHeading(2, "Install"),
         "ClarkCant installs packages from npm and re-verifies the integrity digest before asking for consent. The marketplace never serves the package itself.",
+        installGuidance(latest?.directory ?? null),
         mdCode(JSON.stringify({ package: install.package, version: install.version, source: install.source }, null, 2), "json"),
         [
           bullet("Integrity", mdInlineCode(install.integrity)),
-          bullet("Open in ClarkCant (proposed deep link)", mdInlineCode(install.openInClarkCant)),
+          bullet("Deep link (proposed; nothing opens it yet)", mdInlineCode(install.openInClarkCant)),
           bullet("Manual fetch", mdInlineCode(install.cliCommand)),
         ].join("\n"),
       ])

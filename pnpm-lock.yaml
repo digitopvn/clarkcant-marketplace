@@ -391,6 +391,9 @@ importers:
       '@marketplace/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@marketplace/seo':
+        specifier: workspace:*
+        version: link:../seo
 
 packages:
 

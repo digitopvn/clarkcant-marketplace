@@ -1,12 +1,16 @@
 ---
-import type { PackageInstall } from "@marketplace/contracts";
+import type { PackageDirectoryStatus, PackageInstall } from "@marketplace/contracts";
+import { askClarkPrompt } from "@marketplace/seo/ask-clark";
 
 interface Props {
   install: PackageInstall;
+  /** The same version's place in ClarkCant's directory; null when it has not been checked. */
+  directory: PackageDirectoryStatus | null;
 }
 
-const { install } = Astro.props;
+const { install, directory } = Astro.props;
 const coordinate = `${install.package}@${install.version}`;
+const prompt = directory?.listed && directory.packageId !== null ? askClarkPrompt(directory.packageId) : null;
 const rows = [
   { id: "install-coordinate", label: "npm coordinate", value: coordinate },
   { id: "install-integrity", label: "Integrity (sha512)", value: install.integrity },
@@ -19,15 +23,42 @@ const rows = [
   <p class="mt-1 text-sm text-muted">
     ClarkCant installs this exact version from npm, checks the integrity below and asks before granting anything.
   </p>
-  <a
-    href={install.openInClarkCant}
-    class="mt-4 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-on-accent hover:opacity-90"
-  >
-    Open in ClarkCant
-  </a>
-  <p class="mt-1 text-xs text-faint">
-    Proposed <code class="font-mono">clarkcant://install</code> link; it works once ClarkCant registers the scheme.
-  </p>
+  {
+    prompt ? (
+      <div class="mt-4 rounded-xl border border-accent bg-accent-soft p-3">
+        <p class="text-sm font-medium">Ask Clark</p>
+        <div class="mt-1 flex items-start gap-2">
+          <code id="install-ask" class="min-w-0 flex-1 rounded-lg bg-card px-3 py-2 font-mono text-xs wrap-anywhere">
+            {prompt}
+          </code>
+          <button
+            type="button"
+            data-copy-target="install-ask"
+            class="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-on-accent hover:opacity-90"
+          >
+            <span data-copy-label>Copy</span>
+            <span class="sr-only"> what to ask Clark</span>
+          </button>
+        </div>
+        <p class="mt-2 text-xs text-muted">
+          Say or type this in ClarkCant, then press Install on the result. A new listing can take a little while to
+          appear, and ClarkCant only offers packages that support your computer.
+        </p>
+      </div>
+    ) : (
+      <p class="mt-4 rounded-xl border border-line-strong p-3 text-sm">
+        {!directory ? (
+          "ClarkCant's directory has not checked this version yet."
+        ) : directory.listed ? (
+          "This version is in ClarkCant's directory: ask Clark to find it there by name."
+        ) : (
+          <>
+            <strong class="font-medium">Not in ClarkCant's directory:</strong> {directory.reason}
+          </>
+        )}
+      </p>
+    )
+  }
   <dl class="mt-4 grid gap-3">
     {
       rows.map((row) => (

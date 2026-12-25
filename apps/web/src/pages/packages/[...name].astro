@@ -125,7 +125,7 @@ const seo: SeoProps | undefined = pkg ? packageSeo(vars.PUBLIC_SITE_URL, pkg, so
               </div>
 
               <aside class="grid content-start gap-5">
-                {install && <InstallPanel install={install} />}
+                {install && <InstallPanel install={install} directory={latest.directory} />}
                 <PermissionsPanel version={latest} />
                 <section aria-labelledby="facets-heading" class="rounded-card border border-line bg-card p-5 shadow-card">
                   <h2 id="facets-heading" class="font-display text-2xl">Facets and platforms</h2>

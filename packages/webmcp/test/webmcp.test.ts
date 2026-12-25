@@ -1,7 +1,17 @@
 import { createMarketplaceClient, type MarketplaceClient } from "@marketplace/sdk";
+import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import exampleManifest from "../../../fixtures/widgets/example-frame-widget/clarkcant.json";
+import {
+  createLocalRegistryFetch,
+  createMarketplaceDeps,
+  createNpmRegistry,
+  createSystemSubmission,
+  indexPackage,
+} from "../../marketplace/src";
 import { resetDatabase, seedPackage, testDeps } from "../../marketplace/test/support/seed";
+import { buildTar, gzip } from "../../marketplace/test/support/tar-builder";
 import { createInProcessSite } from "../../sdk/test/support/in-process-site";
 import {
   detectModelContext,
@@ -45,6 +55,32 @@ function browserClient(cookie?: string): MarketplaceClient {
       return site.fetch(new Request(request, { headers }));
     },
   });
+}
+
+const EXAMPLE_NAME = "@acme/frame-widget";
+
+/** Indexes the example widget through the real pipeline, so it is measured and listed in ClarkCant's directory. */
+async function indexExampleWidget(): Promise<void> {
+  const files = {
+    "package/package.json": JSON.stringify({ name: EXAMPLE_NAME, version: exampleManifest.version, keywords: ["clarkcant"] }),
+    "package/clarkcant.json": JSON.stringify(exampleManifest),
+  };
+  const bytes = await gzip(buildTar(Object.entries(files).map(([path, content]) => ({ path, content }))));
+  const registryUrl = "https://registry.test/";
+  const registry = createNpmRegistry({
+    baseUrl: registryUrl,
+    fetch: await createLocalRegistryFetch(registryUrl, [{ bytes }]),
+  });
+  const deps = createMarketplaceDeps({ d1: env.DB, media: env.MEDIA });
+  const actor = { type: "system" as const, id: "test" };
+  const submissionId = await createSystemSubmission(deps, {
+    name: EXAMPLE_NAME,
+    version: null,
+    actor,
+    action: "package.discovered",
+    source: "test",
+  });
+  await indexPackage(deps, { submissionId, packageName: EXAMPLE_NAME }, { registry });
 }
 
 let adminCookie = "";
@@ -141,9 +177,12 @@ describe("package page tools", () => {
     expect((await context.call("find_similar_widgets", { limit: 99 })).structuredContent).toMatchObject({ error: { code: "validation_failed" } });
   });
 
-  it("returns the deep link and coordinate without installing, and copies a reference", async () => {
+  it("returns the coordinate without installing, and copies a reference", async () => {
     const opened = await context.call("open_in_clarkcant");
+    // This version has not been measured for ClarkCant's directory, so there is nothing to ask Clark for yet.
     expect(opened.structuredContent).toMatchObject({
+      askClark: null,
+      notInDirectory: "ClarkCant's directory has not checked this version yet",
       deepLink: "clarkcant://install?source=npm&package=%40acme%2Fclock-widget&version=1.0.0",
       coordinate: { package: "@acme/clock-widget", version: "1.0.0", source: "npm" },
     });
@@ -153,6 +192,22 @@ describe("package page tools", () => {
     const missing = await context.call("open_in_clarkcant", { version: "9.9.9" });
     expect(missing.isError).toBe(true);
     expect(missing.structuredContent).toMatchObject({ error: { code: "not_found" } });
+  });
+});
+
+describe("installing a package that is in ClarkCant's directory", () => {
+  it("gives the words to ask Clark instead of presenting the deep link as something that opens", async () => {
+    await indexExampleWidget();
+    const context = new FakeModelContext();
+    const tools = packagePageTools({ client: browserClient(), packageName: EXAMPLE_NAME });
+    registerWebMcpTools(tools, { signal: new AbortController().signal, modelContext: context });
+
+    const result = await context.call("open_in_clarkcant");
+    expect(result.structuredContent).toMatchObject({
+      askClark: "Find the package cc.clarkcant.example-frame-widget in the package directory",
+      notInDirectory: null,
+    });
+    expect(JSON.stringify(result.structuredContent)).toContain("nothing opens yet");
   });
 });
 

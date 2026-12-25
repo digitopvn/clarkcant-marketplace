@@ -133,7 +133,8 @@ withdrawn when the page element is removed.
 - `get_versions`
 - `inspect_permissions`
 - `find_similar_widgets`
-- `open_in_clarkcant`: returns the deep link and install coordinate; it never installs.
+- `open_in_clarkcant`: returns the words to ask Clark (or why the latest version is not in ClarkCant's directory),
+  the install coordinate and the proposed deep link, which nothing opens yet; it never installs.
 - `copy_package_reference`
 
 **Admin page builder** (`components/webmcp/WebmcpBuilderTools.astro`):

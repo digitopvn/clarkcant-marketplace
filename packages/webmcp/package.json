@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@marketplace/sdk": "workspace:*"
+    "@marketplace/sdk": "workspace:*",
+    "@marketplace/seo": "workspace:*"
   }
 }

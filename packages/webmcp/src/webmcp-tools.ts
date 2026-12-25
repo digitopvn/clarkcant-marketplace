@@ -1,4 +1,5 @@
 import { isMarketplaceApiError, type MarketplaceClient } from "@marketplace/sdk";
+import { askClarkPrompt } from "@marketplace/seo/ask-clark";
 
 import { errorResult, textResult, type JsonSchema, type ToolResult, type WebMcpTool } from "./model-context";
 
@@ -135,19 +136,37 @@ export function packagePageTools(options: PackagePageToolOptions): WebMcpTool[] 
     tool(
       {
         name: "open_in_clarkcant",
-        title: "Open in ClarkCant",
+        title: "Install in ClarkCant",
         description:
-          "The ClarkCant deep link and exact install coordinate (name, version, npm integrity) for the user to open. " +
-          "It never installs: ClarkCant shows the permissions and asks the user before installing anything.",
+          "How the user gets this package into ClarkCant: the words to ask Clark (or why the version is not in " +
+          "ClarkCant's directory) and the exact install coordinate (name, version, npm integrity). It never installs: " +
+          "ClarkCant shows the permissions and the user presses Install.",
         inputSchema: versionInput,
         annotations: { readOnlyHint: true },
       },
       async (input) => {
-        const coordinate = await install(input);
+        const [coordinate, detail] = await Promise.all([install(input), client.getPackage(packageName)]);
+        // Asking Clark finds the newest listed version, so the answer is only about the latest one.
+        const latest = detail.latest?.version === coordinate.version ? detail.latest : null;
+        const directory = latest?.directory ?? null;
+        const askClark = directory?.listed && directory.packageId !== null ? askClarkPrompt(directory.packageId) : null;
+        const notInDirectory = !latest
+          ? "Only the latest version can be asked for by name"
+          : !directory
+            ? "ClarkCant's directory has not checked this version yet"
+            : directory.listed
+              ? null
+              : directory.reason;
         return {
+          askClark,
+          notInDirectory,
           deepLink: coordinate.openInClarkCant,
           coordinate: { package: coordinate.package, version: coordinate.version, source: coordinate.source, integrity: coordinate.integrity },
-          note: "Ask the user to open the link; ClarkCant verifies the integrity and reviews permissions before installing.",
+          note:
+            (askClark
+              ? "Give the user the askClark words to say or type in ClarkCant; they then press Install on the result. "
+              : "There are no words to give that would install this version. ") +
+            "The deepLink is a proposed format that nothing opens yet: do not present it as a link that works.",
         };
       },
     ),
@@ -155,7 +174,7 @@ export function packagePageTools(options: PackagePageToolOptions): WebMcpTool[] 
       {
         name: "copy_package_reference",
         title: "Copy package reference",
-        description: "Copies `name@version` (or the deep link) to the clipboard and returns it.",
+        description: "Copies `name@version` (or the proposed deep link, which nothing opens yet) to the clipboard and returns it.",
         inputSchema: {
           type: "object",
           properties: {
