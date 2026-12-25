@@ -1,15 +1,19 @@
 /*
  * The words that get a listed package installed today: ClarkCant searches this marketplace's directory by package id
- * and shows a result with an Install button, which only a person can press. No imports, so browser code can use it.
+ * and shows a result with an Install button, which only a person can press. Browser code uses this, so it imports only
+ * a module without dependencies.
  */
+import { isReverseDnsPackageId } from "@marketplace/contracts/package-id";
 
-/** An identifier: no spaces, quotes or line breaks that could turn an id into instructions. */
-const PLAIN_PACKAGE_ID = /^[A-Za-z0-9@][A-Za-z0-9@._/-]{0,159}$/;
+/** A longer id is not something to say or type; the person asks for the package by name instead. */
+const MAX_SPOKEN_ID_LENGTH = 80;
 
 /**
- * What to say or type to Clark for `packageId`, or null when the id is not a plain identifier. The id comes from the
- * publisher's manifest and the sentence reaches an agent as the user's own words, so nothing else is put into it.
+ * What to say or type to Clark for `packageId`, or null when the id is not a short reverse-DNS name. The id comes from
+ * the publisher's manifest and the sentence reaches an agent as the user's own words, so nothing else is put into it,
+ * and the id is quoted: a dotted name can still spell words.
  */
 export function askClarkPrompt(packageId: string): string | null {
-  return PLAIN_PACKAGE_ID.test(packageId) ? `Find the package ${packageId} in the package directory` : null;
+  if (packageId.length > MAX_SPOKEN_ID_LENGTH || !isReverseDnsPackageId(packageId)) return null;
+  return `Find the package "${packageId}" in the package directory`;
 }

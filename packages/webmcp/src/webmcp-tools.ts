@@ -165,7 +165,9 @@ export function packagePageTools(options: PackagePageToolOptions): WebMcpTool[] 
           note:
             (askClark
               ? "Give the user the askClark words to say or type in ClarkCant; they then press Install on the result. "
-              : "There are no words to give that would install this version. ") +
+              : directory?.listed
+                ? "It is in ClarkCant's directory: the user can ask Clark to find it there by name. "
+                : "There are no words to give that would install this version. ") +
             "The deepLink is a proposed format that nothing opens yet: do not present it as a link that works.",
         };
       },

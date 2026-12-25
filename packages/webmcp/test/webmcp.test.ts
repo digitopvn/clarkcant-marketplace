@@ -204,7 +204,7 @@ describe("installing a package that is in ClarkCant's directory", () => {
 
     const result = await context.call("open_in_clarkcant");
     expect(result.structuredContent).toMatchObject({
-      askClark: "Find the package cc.clarkcant.example-frame-widget in the package directory",
+      askClark: 'Find the package "cc.clarkcant.example-frame-widget" in the package directory',
       notInDirectory: null,
     });
     expect(JSON.stringify(result.structuredContent)).toContain("nothing opens yet");
