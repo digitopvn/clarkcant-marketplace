@@ -55,7 +55,7 @@ const seo: SeoProps | undefined = pkg ? packageSeo(vars.PUBLIC_SITE_URL, pkg, so
     </BaseLayout>
   ) : (
     <BaseLayout title={pkg.displayName} description={pkg.description || `${pkg.name} on the ClarkCant Marketplace`} seo={seo}>
-      <article class="container-page py-10">
+      <article class="container-page py-10 wrap-anywhere">
         <header class="grid gap-3">
           <nav aria-label="Breadcrumb" class="text-sm text-muted">
             <a href="/packages" class="inline-flex min-h-6 items-center hover:text-ink">Packages</a>
