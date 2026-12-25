@@ -42,22 +42,22 @@ function toReport(row: SubmissionRow, listings: ReadonlyMap<string, SubmissionLi
 
 async function listingsOf(deps: MarketplaceDeps, rows: readonly SubmissionRow[]): Promise<Map<string, SubmissionListing>> {
   if (rows.length === 0) return new Map();
-  const found: { id: string; name: string; latestVersion: string | null }[] = [];
+  const found: { id: string; name: string }[] = [];
   for (const group of chunked([...new Set(rows.map((row) => row.packageName))])) {
     found.push(
       ...(await deps.db
-        .select({ id: packages.id, name: packages.name, latestVersion: packages.latestVersion })
+        .select({ id: packages.id, name: packages.name })
         .from(packages)
         .where(and(inArray(packages.name, group), isPubliclyVisible()))),
     );
   }
   const publicPackages = new Map(found.map((row) => [row.name, row]));
 
-  // Submissions indexed before the resolved version was recorded on them are read as the package's latest.
+  // Submissions indexed before the resolved version was recorded on them could be about any version, so nothing is
+  // claimed about one.
   const wanted = rows.flatMap((row) => {
     const pkg = publicPackages.get(row.packageName);
-    const version = row.version ?? pkg?.latestVersion;
-    return pkg && version ? [{ submissionId: row.id, packageId: pkg.id, npmName: pkg.name, version }] : [];
+    return pkg && row.version ? [{ submissionId: row.id, packageId: pkg.id, npmName: pkg.name, version: row.version }] : [];
   });
 
   const versions = new Map<string, StoredVersionRef>();

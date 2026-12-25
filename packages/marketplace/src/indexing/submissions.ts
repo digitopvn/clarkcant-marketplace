@@ -163,12 +163,22 @@ export async function createSystemSubmission(
   return id;
 }
 
-/** A submission is visible to the account that made it and to curators; to anyone else it does not exist. */
+/** Reading your own submissions takes `account:read` or `packages:submit`. */
+function requireSubmissionRead(actor: Actor): void {
+  if (!actorHasScope(actor, "account:read")) requireScope(actor, "packages:submit");
+}
+
+/**
+ * A submission is visible to the account that made it (with the same scopes as {@link listSubmissions}) and to
+ * curators (`packages:curate`); to anyone else it does not exist.
+ */
 export async function getSubmission(deps: MarketplaceDeps, actor: Actor, rawId: unknown): Promise<SubmissionReport> {
+  const curator = actorHasScope(actor, "packages:curate");
+  if (!curator) requireSubmissionRead(actor);
   const userId = requireUser(actor);
   const id = parseInput(submissionIdSchema, rawId);
   const [row] = await deps.db.select().from(packageSubmissions).where(eq(packageSubmissions.id, id)).limit(1);
-  if (!row || (row.submittedBy !== userId && !actorHasScope(actor, "packages:curate"))) {
+  if (!row || (row.submittedBy !== userId && !curator)) {
     throw new MarketplaceError("not_found", `submission "${id}" was not found`);
   }
   return toSubmissionReport(deps, row);
@@ -182,7 +192,7 @@ export const MAX_SUBMISSIONS_LISTED = 50;
  * `packages:submit`). It is never anyone else's list, whatever the caller's scopes.
  */
 export async function listSubmissions(deps: MarketplaceDeps, actor: Actor): Promise<SubmissionReport[]> {
-  if (!actorHasScope(actor, "account:read")) requireScope(actor, "packages:submit");
+  requireSubmissionRead(actor);
   const userId = requireUser(actor);
   const rows = await deps.db
     .select()

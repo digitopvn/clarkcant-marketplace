@@ -72,6 +72,28 @@ describe("a publisher's own submissions", () => {
     expect(ids.map((id) => listed.get(id))).toEqual(expected);
   });
 
+  it("needs account:read or packages:submit to read one, unless the caller curates", async () => {
+    const { id } = await submit(publisher, "clock-widget", "1.0.0");
+    const narrow: Actor = { ...publisher, scopes: ["packages:read"] };
+    await expect(getSubmission(deps, narrow, id)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(getSubmission(deps, ANONYMOUS_ACTOR, id)).rejects.toMatchObject({ code: "unauthorized" });
+    for (const scope of ["account:read", "packages:submit"] as const) {
+      await expect(getSubmission(deps, { ...publisher, scopes: [scope] }, id)).resolves.toMatchObject({ id });
+    }
+    const curator = await createAccount(deps, { admin: true });
+    await expect(getSubmission(deps, { ...curator, scopes: ["packages:curate"] }, id)).resolves.toMatchObject({ id });
+  });
+
+  it("claims nothing about a version when the submission did not record which one it indexed", async () => {
+    const id = await submitAndIndex(publisher, await fixtureRegistry([{ variant: "valid" }]), FIXTURE_NAME);
+    await deps.db.update(packageSubmissions).set({ version: null }).where(eq(packageSubmissions.id, id));
+
+    await expect(getSubmission(deps, publisher, id)).resolves.toMatchObject({
+      version: null,
+      listing: { public: true, directory: null },
+    });
+  });
+
   it("needs a signed-in account with account:read or packages:submit", async () => {
     await expect(listSubmissions(deps, ANONYMOUS_ACTOR)).rejects.toMatchObject({ code: "unauthorized" });
     await expect(listSubmissions(deps, { ...publisher, scopes: ["packages:read"] })).rejects.toMatchObject({ code: "forbidden" });

@@ -94,6 +94,8 @@ const getSubmissionRoute = createRoute({
   operationId: "getSubmission",
   tags: ["publish"],
   summary: "Status of one submission (visible to its submitter and to curators)",
+  description:
+    "The submitter needs `account:read` or `packages:submit`; `packages:curate` reads anyone's submission.",
   request: {
     params: z.object({
       id: z
@@ -105,7 +107,7 @@ const getSubmissionRoute = createRoute({
   },
   responses: {
     200: { description: "Submission", content: { "application/json": { schema: submissionReportSchema } } },
-    ...errors(400, 401, 404, 500),
+    ...errors(400, 401, 403, 404, 500),
   },
 });
 

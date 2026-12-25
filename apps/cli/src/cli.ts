@@ -122,9 +122,13 @@ function checkedOrigin(apiUrl: string): string {
 }
 
 /** Where an indexed version shows up, in the words of the account page. */
-function listingLine(listing: NonNullable<Submission["listing"]>): string {
+function listingLine(listing: NonNullable<Submission["listing"]>, version: string | null): string {
   if (!listing.public) return "not public on the marketplace: it is not listed, or a curator hid or rejected it";
-  if (!listing.directory) return "on the marketplace; ClarkCant's directory has not checked this version yet";
+  if (!listing.directory) {
+    return version === null
+      ? "on the marketplace; this submission did not record which version it indexed, so its directory status is unknown"
+      : "on the marketplace; ClarkCant's directory has not checked this version yet";
+  }
   if (listing.directory.listed) return "on the marketplace and in ClarkCant's directory";
   return `not in ClarkCant's directory: ${listing.directory.reason}`;
 }
@@ -134,7 +138,7 @@ function describeSubmission(submission: Submission): string {
   return [
     `${label}  ${submission.status}  (${submission.id}, ${submission.updatedAt})`,
     ...(submission.status === "failed" && submission.error ? [`  reason: ${submission.error}`] : []),
-    ...(submission.listing ? [`  ${listingLine(submission.listing)}`] : []),
+    ...(submission.listing ? [`  ${listingLine(submission.listing, submission.version)}`] : []),
   ].join("\n");
 }
 

@@ -868,7 +868,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Status of one submission (visible to its submitter and to curators) */
+        /**
+         * Status of one submission (visible to its submitter and to curators)
+         * @description The submitter needs `account:read` or `packages:submit`; `packages:curate` reads anyone's submission.
+         */
         get: operations["getSubmission"];
         put?: never;
         post?: never;
@@ -9244,6 +9247,23 @@ export interface operations {
                     };
                 };
             };
+            /** @description Missing scope or cross-site request (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "bad_request" | "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "rate_limited" | "configuration_error" | "not_implemented" | "internal_error";
+                            details?: unknown;
+                            message: string;
+                            requestId: string;
+                        };
+                    };
+                };
+            };
             /** @description Submission not found, or not visible to the caller */
             404: {
                 headers: {
@@ -9501,4 +9521,4 @@ export interface operations {
 }
 
 /** SHA-256 of the OpenAPI document these types were generated from (without `servers`). */
-export const OPENAPI_DOCUMENT_SHA256 = "dceb9422fd283b18c534a49e3f3e40fc589fc24b52a459662fe0bd3deeb98daf";
+export const OPENAPI_DOCUMENT_SHA256 = "e3b4d86640aa112c475a07d3a440eebb7c436ded995598449aa4c97f80693394";

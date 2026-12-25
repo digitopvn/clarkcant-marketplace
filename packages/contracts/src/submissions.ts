@@ -31,7 +31,10 @@ export type Submission = z.infer<typeof submissionSchema>;
 export const submissionListingSchema = z.object({
   /** False while the package has no public page: it is not listed yet, or a curator hid or rejected it. */
   public: z.boolean(),
-  /** The version's place in ClarkCant's directory; null when the package is not public or not measured yet. */
+  /**
+   * The version's place in ClarkCant's directory; null when the package is not public, the version is not measured
+   * yet, or the submission did not record which version it indexed (submissions indexed before versions were recorded).
+   */
   directory: z.object({ listed: z.boolean(), reason: z.string().nullable() }).nullable(),
 });
 export type SubmissionListing = z.infer<typeof submissionListingSchema>;

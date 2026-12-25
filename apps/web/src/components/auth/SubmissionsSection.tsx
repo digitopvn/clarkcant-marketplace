@@ -13,9 +13,13 @@ const STATUS_LABELS: Record<SubmissionStatus, string> = {
 };
 
 /** Where an indexed version shows up, in the words of `clark-market status`. */
-function listingSentence(listing: SubmissionListing): string {
+function listingSentence(listing: SubmissionListing, version: string | null): string {
   if (!listing.public) return "Not public on the marketplace: it is not listed, or a curator hid or rejected it.";
-  if (!listing.directory) return "On the marketplace. ClarkCant's directory has not checked this version yet.";
+  if (!listing.directory) {
+    return version === null
+      ? "On the marketplace. This submission did not record which version it indexed, so its directory status is unknown."
+      : "On the marketplace. ClarkCant's directory has not checked this version yet.";
+  }
   if (listing.directory.listed) return "On the marketplace and in ClarkCant's directory.";
   return `On the marketplace, but not in ClarkCant's directory: ${listing.directory.reason}`;
 }
@@ -26,13 +30,13 @@ function SubmissionItem({ submission }: { submission: SubmissionReport }) {
     <li className="py-3 wrap-anywhere">
       <p className="font-medium">
         {listing?.public ? <a href={packagePath(packageName)}>{packageName}</a> : packageName}{" "}
-        <span className="font-mono text-xs text-muted">{version ?? "latest version"}</span>
+        <span className="font-mono text-xs text-muted">{version ?? (status === "indexed" ? "version not recorded" : "latest version")}</span>
       </p>
       <p className="text-xs text-muted">
         {STATUS_LABELS[status]} · submitted {formatDate(submission.createdAt)}
       </p>
       {status === "failed" && error && <p className="mt-1 text-warning">Reason: {error}</p>}
-      {listing && <p className="mt-1">{listingSentence(listing)}</p>}
+      {listing && <p className="mt-1">{listingSentence(listing, version)}</p>}
     </li>
   );
 }
