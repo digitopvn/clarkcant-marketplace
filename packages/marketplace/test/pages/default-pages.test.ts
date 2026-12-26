@@ -67,6 +67,8 @@ describe("default pages", () => {
     // The guide names the discovery keywords and the submit route the indexer and API actually use.
     for (const keyword of DISCOVERY_KEYWORDS) expect(guideRendered.markdown).toContain(`"${keyword}"`);
     expect(guideRendered.markdown).toContain("/api/v1/publish/submit");
+    expect(guideRendered.markdown).toContain("clarkcant-instructions");
+    expect(guideRendered.markdown).toContain("The rules stay off until someone enables them for a project.");
     expect(guideRendered.html).toContain("clarkcant.json");
   });
 

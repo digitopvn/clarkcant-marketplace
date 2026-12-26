@@ -14,6 +14,7 @@ import {
 import connectedApp from "../../../fixtures/upstream/clarkcant/reference-apps/connected-app/clarkcant.json" with { type: "json" };
 import imageGenerator from "../../../fixtures/upstream/clarkcant/reference-apps/image-generator/clarkcant.json" with { type: "json" };
 import mediaRender from "../../../fixtures/upstream/clarkcant/reference-apps/media-render/clarkcant.json" with { type: "json" };
+import instructions from "../../../fixtures/upstream/clarkcant/e2e/instructions-package/clarkcant.json" with { type: "json" };
 import frameWidget from "./fixtures/frame-widget.clarkcant.json" with { type: "json" };
 import installManifest from "./fixtures/install-manifest.json" with { type: "json" };
 
@@ -49,6 +50,32 @@ function issuesOf(result: ManifestReadResult): string[] {
   if (result.ok) throw new Error("expected the manifest to be refused");
   return result.issues.map((issue) => `${issue.path}: ${issue.message}`);
 }
+
+describe("project instructions", () => {
+  it("keeps the declared version and an instructions facet without granting anything", () => {
+    const read = readClarkcantManifest(instructions);
+    if (!read.ok) throw new Error(JSON.stringify(read.issues));
+    expect(read.normalized).toMatchObject({
+      schemaVersion: 3,
+      facets: [{ kind: "instructions", id: "rules", isolation: "declarative", entry: "rules/instructions.json" }],
+      requestedCapabilities: [],
+      services: [],
+    });
+    expect(normalizeStoredManifest(read.manifest)).toEqual(read.normalized);
+    expect(readClarkcantManifest({ ...mediaRender, schemaVersion: 3 }).ok).toBe(true);
+  });
+
+  it("requires version 3, a single rules file, and declarative isolation", () => {
+    expect(issuesOf(readClarkcantManifest({ ...instructions, schemaVersion: 2 })).join()).toContain('needs "schemaVersion": 3');
+    const facet = at(instructions.facets);
+    expect(issuesOf(readClarkcantManifest({ ...instructions, facets: [facet, { ...facet, id: "other" }] })).join())
+      .toContain("at most one instructions facet");
+    expect(issuesOf(readClarkcantManifest({ ...instructions, facets: [{ ...facet, isolation: "service" }] })).join())
+      .toContain("facets.0.isolation");
+    expect(issuesOf(readClarkcantManifest({ ...instructions, facets: [{ ...facet, entry: "../rules.json" }] })).join())
+      .toContain("escapes the package root");
+  });
+});
 
 describe("schemaVersion 2 manifests", () => {
   it("reads a service package and normalizes capabilities, egress and secrets", () => {
@@ -140,8 +167,8 @@ describe("schemaVersion 2 manifests", () => {
   });
 
   it("refuses a schemaVersion it does not know and says which ones it reads", () => {
-    expect(issuesOf(readClarkcantManifest({ ...copy(mediaRender), schemaVersion: 3 }))).toEqual([
-      "schemaVersion: must be 2 (or 1, the widget-only format ClarkCant still reads)",
+    expect(issuesOf(readClarkcantManifest({ ...copy(mediaRender), schemaVersion: 4 }))).toEqual([
+      "schemaVersion: must be 2 or 3 (or 1, the widget-only format ClarkCant still reads)",
     ]);
     expect(issuesOf(readClarkcantManifest({ ...copy(mediaRender), schemaVersion: "2" }))[0]).toMatch(/^schemaVersion: must be 2/);
   });
@@ -291,7 +318,7 @@ describe("the schemaVersion-less install draft", () => {
     const result = readClarkcantManifest(installManifest);
     expect(result.ok).toBe(false);
     expect(issuesOf(result)).toEqual([
-      'schemaVersion: is missing; ClarkCant reads manifests that declare schemaVersion 2 (or 1, the widget-only format), so add "schemaVersion": 2',
+      'schemaVersion: is missing; use "schemaVersion": 2 for ordinary packages or 3 for packages with instructions',
     ]);
     const withoutVersion = copy(mediaRender);
     delete withoutVersion.schemaVersion;

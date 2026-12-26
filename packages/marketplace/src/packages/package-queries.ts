@@ -173,10 +173,10 @@ function platformsOf(manifest: unknown): string[] {
   return Array.isArray(platforms) ? platforms.filter((entry): entry is string => typeof entry === "string") : [];
 }
 
-function schemaVersionOf(manifest: unknown): 1 | 2 | null {
+function schemaVersionOf(manifest: unknown): NonNullable<PackageDetail["latest"]>["manifestSchemaVersion"] {
   if (typeof manifest !== "object" || manifest === null) return null;
   const schemaVersion = (manifest as { schemaVersion?: unknown }).schemaVersion;
-  return schemaVersion === 1 || schemaVersion === 2 ? schemaVersion : null;
+  return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : null;
 }
 
 /**

@@ -11,7 +11,7 @@ import { NPM_FACET_KEYWORDS, facetKindSchema } from "../contracts/src/manifest.t
 
 /**
  * Vitest global setup (runs in Node, before the workerd test pool starts): packs the example widget fixture, a few
- * deliberately broken or oversized variants, and one package per ClarkCant reference app and CLI template
+ * deliberately broken or oversized variants, the ClarkCant reference apps, CLI template and project rules manifest
  * (`fixtures/upstream/clarkcant`) with the real `npm pack`, and hands the tarball bytes to the tests through `provide`.
  * The indexer tests then serve these exact bytes from a local registry.
  */
@@ -235,9 +235,8 @@ export default function setup(project: TestProject): () => void {
   }
 
   const upstream = JSON.parse(readFileSync(path.join(UPSTREAM_DIR, "UPSTREAM.json"), "utf8")) as { files: UpstreamFile[] };
-  // The manifests an author would publish: ClarkCant's reference apps and the CLI's blank template. Its own e2e and
-  // theme fixtures are covered by the contract check instead.
-  const published = upstream.files.filter((file) => /^(reference-apps|templates)\//.test(file.path));
+  // Include the host's project rules package so ingestion exercises the version 3 format as well.
+  const published = upstream.files.filter((file) => /^(reference-apps|templates|e2e\/instructions-package)\//.test(file.path));
   const upstreamPackages: UpstreamPackage[] = published.map((file) => {
     const fixture = file.path.replace(/\/clarkcant\.json$/, "");
     const built = upstreamPackageDir(root, fixture);

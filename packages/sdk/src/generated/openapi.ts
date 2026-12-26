@@ -966,14 +966,14 @@ export interface components {
             description: string;
             digest: string;
             displayName: string;
-            facets: ("tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice")[];
+            facets: ("tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions")[];
             hostApi: {
                 max: number;
                 min: number;
             };
             isolations: {
                 /** @enum {string} */
-                facetKind: "tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice";
+                facetKind: "tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions";
                 /** @enum {string} */
                 isolation: "declarative" | "service" | "isolated-ui" | "trusted-native";
             }[];
@@ -8676,7 +8676,7 @@ export interface operations {
                             hasProvenance: boolean;
                             /** Format: date-time */
                             indexedAt: string;
-                            manifestSchemaVersion: 1 | 2 | null;
+                            manifestSchemaVersion: 1 | 2 | 3 | null;
                             npmIntegrity: string;
                             permissions: {
                                 access: string | null;
@@ -9521,4 +9521,4 @@ export interface operations {
 }
 
 /** SHA-256 of the OpenAPI document these types were generated from (without `servers`). */
-export const OPENAPI_DOCUMENT_SHA256 = "e3b4d86640aa112c475a07d3a440eebb7c436ded995598449aa4c97f80693394";
+export const OPENAPI_DOCUMENT_SHA256 = "ea3f5620fe94efe8b4178d2bdc810ef10656940865fb6685aa5ade80293cd5f9";

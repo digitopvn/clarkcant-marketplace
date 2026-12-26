@@ -134,9 +134,15 @@ describe("directory feed", () => {
 
     const unpaged = (await feed()).entries;
     expect(unpaged.filter((entry) => entry.packageId === EXAMPLE_ID).map((entry) => entry.version)).toEqual(["1.0.0", "1.1.0"]);
-    // ClarkCant's reference apps and template: services with declared reach, resources, every risk lane in use.
+    // The reference apps, blank template and project rules cover three isolation lanes.
     expect(unpaged).toHaveLength(2 + upstreamPackages().length);
-    expect(new Set(unpaged.map((entry) => entry.riskTier))).toEqual(new Set(["isolated-ui", "service"]));
+    expect(new Set(unpaged.map((entry) => entry.riskTier))).toEqual(new Set(["isolated-ui", "service", "declarative"]));
+    expect(unpaged.find((entry) => entry.packageId === "com.example.project-rules")).toMatchObject({
+      facets: ["instructions"],
+      isolations: [{ facetKind: "instructions", isolation: "declarative" }],
+      riskTier: "declarative",
+      source: { kind: "npm" },
+    });
     expect(unpaged.some((entry) => entry.declaredReach !== undefined)).toBe(true);
     expect(unpaged.some((entry) => entry.resources !== undefined)).toBe(true);
 

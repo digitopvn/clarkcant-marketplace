@@ -6,13 +6,12 @@ import { z } from "zod";
  * commit and `pnpm contract:check` fails when this mirror stops accepting them (see `docs/extending-indexers.md`).
  *
  * Three dialects can appear in a published `clarkcant.json`:
- * - `schemaVersion: 2`, the canonical manifest (`clarkcant/packages/contracts/src/install.ts`), which
- *   `clark widget init` writes today. Mirrored field for field, with the cross-field rules of `manifestProblems`.
+ * - `schemaVersion: 2` or `3`, the canonical manifest (`clarkcant/packages/contracts/src/install.ts`).
+ *   Version 3 adds a declarative instructions facet. Publication requires a known kind for every facet.
  * - `schemaVersion: 1`, the widget-only manifest older `clark widget init` wrote
  *   (`clarkcant/packages/core/src/widget-package.ts`). ClarkCant still reads it by upgrading it to the canonical shape
  *   and holding the result to the same checks; `readClarkcantManifest` does the same.
- * - No `schemaVersion`: the install-plan draft this marketplace mirrored before ClarkCant versioned the format. Still
- *   parsed so packages published against it keep indexing; ClarkCant's current reader no longer accepts it.
+ * - No `schemaVersion`: the install-plan draft remains readable for previously indexed versions only.
  *
  * A manifest is untrusted input describing *requests*. Nothing parsed here grants any permission.
  */
@@ -54,7 +53,7 @@ export const effectCategorySchema = z.enum([
 ]);
 export type EffectCategory = z.infer<typeof effectCategorySchema>;
 
-export const facetKindSchema = z.enum(["tools", "ui", "skills", "prompts", "themes", "setup", "driver", "voice"]);
+export const facetKindSchema = z.enum(["tools", "ui", "skills", "prompts", "themes", "setup", "driver", "voice", "instructions"]);
 export type FacetKind = z.infer<typeof facetKindSchema>;
 
 /**
@@ -70,6 +69,7 @@ export const NPM_FACET_KEYWORDS: Readonly<Record<FacetKind, string>> = {
   setup: "clarkcant-setup",
   driver: "clarkcant-driver",
   voice: "clarkcant-voice",
+  instructions: "clarkcant-instructions",
 };
 
 /** Execution lane. Shown to users as the risk lane; each value is labelled distinctly in the UI. */
@@ -367,7 +367,7 @@ export const resourceRequestSchema = z.strictObject({
 });
 
 /* ------------------------------------------------------------------ *
- * Canonical manifest, schemaVersion 2 (install.ts)
+ * Canonical manifest, schemaVersion 2 and 3 (install.ts)
  * ------------------------------------------------------------------ */
 
 export const facetIdSchema = z
@@ -412,7 +412,7 @@ export const toolsFacetSchema = z.strictObject({
 });
 
 export const declarativeFacetSchema = z.strictObject({
-  kind: z.enum(["skills", "prompts", "themes", "setup"]),
+  kind: z.enum(["skills", "prompts", "themes", "setup", "instructions"]),
   id: facetIdSchema,
   entry: packagePathSchema,
   isolation: z.literal("declarative"),
@@ -434,11 +434,11 @@ export const facetDeclarationSchema = z.discriminatedUnion("kind", [
 ]);
 export type FacetDeclaration = z.infer<typeof facetDeclarationSchema>;
 
-export const PACKAGE_MANIFEST_SCHEMA_VERSION = 2;
+export const PACKAGE_MANIFEST_SCHEMA_VERSION = 3;
 export const MAX_PACKAGE_FACETS = 64;
 
 export const packageManifestSchema = z.strictObject({
-  schemaVersion: z.literal(PACKAGE_MANIFEST_SCHEMA_VERSION),
+  schemaVersion: z.union([z.literal(2), z.literal(PACKAGE_MANIFEST_SCHEMA_VERSION)]),
   id: z.string().min(1).max(160),
   version: semverSchema,
   displayName: z.string().min(1).max(200),
@@ -484,6 +484,14 @@ const CAPABILITY_NAMESPACE_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9-]*)+$/;
  */
 export function manifestProblems(manifest: PackageManifest): string[] {
   const problems: string[] = [];
+
+  const instructions = manifest.facets.filter((facet) => facet.kind === "instructions");
+  if (manifest.schemaVersion < 3) {
+    for (const facet of instructions) problems.push(`facet ${facet.id}: an instructions facet needs "schemaVersion": 3`);
+  }
+  if (instructions.length > 1) {
+    problems.push(`facets: a package may declare at most one instructions facet; this one declares ${String(instructions.length)} (${instructions.map((facet) => facet.id).join(", ")})`);
+  }
 
   const ids = manifest.facets.map((facet) => facet.id);
   for (const id of new Set(ids)) {
@@ -606,7 +614,7 @@ export type WidgetPackageManifest = z.infer<typeof widgetPackageManifestSchema>;
  */
 export function upgradeWidgetManifestV1(manifest: WidgetPackageManifest): unknown {
   return {
-    schemaVersion: PACKAGE_MANIFEST_SCHEMA_VERSION,
+    schemaVersion: 2,
     id: manifest.id,
     version: manifest.version,
     displayName: manifest.displayName,
@@ -636,7 +644,7 @@ export function upgradeWidgetManifestV1(manifest: WidgetPackageManifest): unknow
  * ------------------------------------------------------------------ */
 
 export const legacyFacetDeclarationSchema = z.strictObject({
-  kind: facetKindSchema,
+  kind: facetKindSchema.exclude(["instructions"]),
   entry: z.string().min(1).max(300),
   isolation: isolationClassSchema,
   widgetId: z.string().min(1).max(160).optional(),
@@ -692,7 +700,7 @@ export type ManifestDialect = "package" | "widget-package" | "install";
 export interface NormalizedFacet {
   /** `widget` only for schemaVersion 1 manifests, which ClarkCant reads as `ui`. */
   kind: FacetKind | "widget";
-  /** The facet's id (schemaVersion 1 and 2); null in the schemaVersion-less draft. */
+  /** The facet's id, or null in the schemaVersion-less draft. */
   id: string | null;
   entry: string;
   isolation: IsolationClass;
@@ -722,7 +730,7 @@ export interface NormalizedBrowserToken {
 /** The one shape listing code reads, whichever manifest dialect a package shipped. */
 export interface NormalizedManifest {
   dialect: ManifestDialect;
-  schemaVersion: 1 | 2 | null;
+  schemaVersion: 1 | PackageManifest["schemaVersion"] | null;
   id: string;
   version: string;
   displayName: string | null;
@@ -771,7 +779,7 @@ function normalizeCanonical(manifest: PackageManifest): NormalizedManifest {
   }
   return {
     dialect: "package",
-    schemaVersion: 2,
+    schemaVersion: manifest.schemaVersion,
     id: manifest.id,
     version: manifest.version,
     displayName: manifest.displayName,
@@ -894,7 +902,7 @@ export function readClarkcantManifest(value: unknown): ManifestReadResult {
       issues: [
         {
           path: "schemaVersion",
-          message: `is missing; ClarkCant reads manifests that declare schemaVersion ${String(PACKAGE_MANIFEST_SCHEMA_VERSION)} (or 1, the widget-only format), so add "schemaVersion": ${String(PACKAGE_MANIFEST_SCHEMA_VERSION)}`,
+          message: 'is missing; use "schemaVersion": 2 for ordinary packages or 3 for packages with instructions',
         },
       ],
     };
@@ -907,13 +915,13 @@ export function readClarkcantManifest(value: unknown): ManifestReadResult {
     if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) };
     v1 = parsed.data;
     canonicalInput = upgradeWidgetManifestV1(parsed.data);
-  } else if (schemaVersion !== PACKAGE_MANIFEST_SCHEMA_VERSION) {
+  } else if (schemaVersion !== 2 && schemaVersion !== PACKAGE_MANIFEST_SCHEMA_VERSION) {
     return {
       ok: false,
       issues: [
         {
           path: "schemaVersion",
-          message: `must be ${String(PACKAGE_MANIFEST_SCHEMA_VERSION)} (or 1, the widget-only format ClarkCant still reads)`,
+          message: "must be 2 or 3 (or 1, the widget-only format ClarkCant still reads)",
         },
       ],
     };
