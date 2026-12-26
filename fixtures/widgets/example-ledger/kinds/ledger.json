@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.ledger",
+  "names": { "en": "Ledger", "vi": "Sổ cái" },
+  "icon": "sheet",
+  "recognise": [{ "type": "file", "mimeTypes": ["application/json"] }]
+}

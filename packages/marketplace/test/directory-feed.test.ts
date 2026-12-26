@@ -10,6 +10,7 @@ import {
   getPackage,
   getPackageInstall,
   indexPackage,
+  listPackages,
   submitPackage,
   type MarketplaceDeps,
   type NpmRegistry,
@@ -116,6 +117,30 @@ describe("directory feed", () => {
       packageId: EXAMPLE_ID,
       contentDigest: EXAMPLE_DIGEST,
       sizeBytes: 10210,
+    });
+  });
+
+  it("indexes a library kind from an npm archive without exposing services or granting permissions", async () => {
+    const name = "@clarkcant-fixtures/example-ledger";
+    const registry = await fixtureRegistry([{ variant: "artifactKinds" }, { variant: "valid" }]);
+    await index(registry, name);
+    await index(registry, FIXTURE_NAME);
+
+    const filtered = await listPackages(deps, { kind: "artifact-kinds" });
+    expect(filtered.items.map((item) => item.name)).toEqual([name]);
+    expect((await getPackage(deps, name)).latest).toMatchObject({
+      manifestSchemaVersion: 2,
+      facets: [{ kind: "artifact-kinds", isolation: "declarative", entry: "kinds/ledger.json" }],
+      services: [],
+      permissions: [],
+      directory: { listed: true },
+    });
+    expect((await feed()).entries.find((entry) => entry.packageId === "com.example.ledger")).toMatchObject({
+      source: { kind: "npm", name, version: "1.0.0" },
+      facets: ["artifact-kinds"],
+      isolations: [{ facetKind: "artifact-kinds", isolation: "declarative" }],
+      permissionsSummary: [],
+      riskTier: "declarative",
     });
   });
 

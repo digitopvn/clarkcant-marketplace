@@ -1,0 +1,14 @@
+{
+  "name": "@clarkcant-fixtures/example-ledger",
+  "version": "1.0.0",
+  "description": "A kind a package declares.",
+  "license": "MIT",
+  "keywords": [
+    "clarkcant",
+    "clarkcant-artifact-kind"
+  ],
+  "files": [
+    "clarkcant.json",
+    "kinds"
+  ]
+}
