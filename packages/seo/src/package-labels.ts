@@ -45,7 +45,7 @@ export const ISOLATION_OPTIONS = Object.entries(ISOLATION_LANES).map(([value, la
 /** `ui` also finds schemaVersion 1 `widget` facets: the same thing under its older name. */
 export const KIND_OPTIONS = [
   { value: "ui", label: "Widget" },
-  ...["tools", "skills", "prompts", "themes", "setup", "driver", "voice"].map((value) => ({
+  ...["tools", "skills", "prompts", "themes", "setup", "driver", "voice", "instructions"].map((value) => ({
     value,
     label: value.charAt(0).toUpperCase() + value.slice(1),
   })),

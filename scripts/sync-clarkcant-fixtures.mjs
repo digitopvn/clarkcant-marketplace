@@ -40,6 +40,7 @@ const directoryEntriesFile = join(directoryDir, "directory-entries.json");
 /** Top-level fixture directories this script owns; everything in them is rewritten on refresh. */
 const FIXTURE_DIRS = ["reference-apps", "themes", "e2e", "templates"];
 
+const DIRECTORY_ENTRY_MODULE = "packages/core/src/directory-entry-of.ts";
 /** The files ClarkCant's manifest contract lives in. Hashed, not vendored: they are what the mirror is reviewed against. */
 const CONTRACT_SOURCES = [
   "packages/contracts/src/install.ts",
@@ -53,19 +54,12 @@ const CONTRACT_SOURCES = [
   "packages/contracts/src/resource-profiles.ts",
   "packages/core/src/widget-package.ts",
   // The directory feed: the entry schema, declared reach, the runtime content digest, and `clark widget publish`'s
-  // mapping from a manifest to an entry (only that part of the CLI, so unrelated CLI work is not drift).
+  // mapping from a manifest to an entry.
   "packages/contracts/src/directory.ts",
   "packages/contracts/src/declared-reach.ts",
   "packages/core/src/package-fetch.ts",
-  "packages/widget-cli/src/cli.ts#directory-entry",
+  DIRECTORY_ENTRY_MODULE,
 ];
-/** Contract sources that are one part of a file: from the first marker to the end of the second, inclusive. */
-const SOURCE_EXCERPTS = {
-  "packages/widget-cli/src/cli.ts#directory-entry": {
-    from: "function requestedSummary(",
-    to: "const parsed = directoryEntrySchema.safeParse(entry);",
-  },
-};
 /** ClarkCant's npm fetch path, whose `inspectNpmTarball` computes the runtime content digest. */
 const FETCH_MODULE = "packages/core/src/package-fetch.ts";
 const CONTRACTS_MODULE = "packages/contracts/src/index.ts";
@@ -106,6 +100,7 @@ const CORPUS_BASES = [
   "reference-apps/image-generator/clarkcant.json",
   "reference-apps/media-render/clarkcant.json",
   "themes/neo-brutalism/clarkcant.json",
+  "e2e/instructions-package/clarkcant.json",
 ];
 
 class SyncError extends Error {}
@@ -209,8 +204,7 @@ function upstreamVerdicts(checkout, inputs) {
 /**
  * Runs ClarkCant's own code for the directory: `inspectNpmTarball` on every archive (the runtime content digest a
  * fetch computes), and, for every manifest `parseManifest` accepts, the entry `clark widget publish` builds, checked
- * by `directoryEntrySchema`. The mapping is the CLI's, line for line (its source is a hashed contract excerpt), with
- * the listing half fixed to {@link ENTRY_LISTING}.
+ * by `directoryEntrySchema`. Use the same entry builder as the CLI, with listing facts fixed to {@link ENTRY_LISTING}.
  */
 function upstreamDirectoryFacts(checkout, archives, manifests) {
   const tmp = mkdtempSync(join(tmpdir(), "clarkcant-directory-"));
@@ -226,6 +220,7 @@ function upstreamDirectoryFacts(checkout, archives, manifests) {
         "const { inspectNpmTarball } = await import(pathToFileURL(process.argv[2]).href);",
         "const { parseManifest } = await import(pathToFileURL(process.argv[3]).href);",
         "const contracts = await import(pathToFileURL(process.argv[4]).href);",
+        "const { directoryEntryOf } = await import(pathToFileURL(process.argv[5]).href);",
         'let text = "";',
         "for await (const chunk of process.stdin) text += chunk;",
         "const input = JSON.parse(text);",
@@ -240,43 +235,19 @@ function upstreamDirectoryFacts(checkout, archives, manifests) {
         "    rmSync(scratch, { recursive: true, force: true });",
         "  }",
         "});",
-        // `requestedSummary`, `requestsMoreThanDefault` and the entry literal are `clark widget publish`'s.
-        "function requestedSummary(permissions) {",
-        '  const out = permissions.networkOrigins.map((origin) => "network: " + origin);',
-        "  for (const { path, access } of permissions.filesystem) out.push(`filesystem (${access}): ${path}`);",
-        '  if (permissions.microphone) out.push("microphone");',
-        '  if (permissions.camera) out.push("camera");',
-        "  return out;",
-        "}",
-        "function requestsMoreThanDefault(resources) {",
-        "  return resources !== undefined && (resources.profile !== contracts.DEFAULT_RESOURCE_PROFILE || resources.gpu === true);",
-        "}",
         "const listing = input.listing;",
         "const entries = input.manifests.map(({ path, manifest: value }) => {",
         "  const read = parseManifest(value);",
         "  if (!read.ok) return { path, accepted: false };",
         "  const manifest = read.manifest;",
         '  if (manifest.publisher === undefined) return { path, accepted: true, entry: null, problem: "no publisher" };',
-        "  const reach = contracts.declaredReachOf(manifest);",
-        "  const entry = {",
-        "    packageId: manifest.id,",
-        "    version: manifest.version,",
-        "    displayName: manifest.displayName,",
-        "    description: manifest.description,",
+        "  const entry = directoryEntryOf(manifest, {",
         '    source: { kind: "npm", name: listing.npmName, version: manifest.version },',
         "    publisher: { id: manifest.publisher.id, sourceUrl: manifest.publisher.sourceUrl, license: manifest.publisher.license },",
-        "    preview: listing.preview,",
-        "    facets: [...new Set(manifest.facets.map((facet) => facet.kind))],",
-        "    isolations: manifest.facets.map((facet) => ({ facetKind: facet.kind, isolation: facet.isolation })),",
-        "    platforms: manifest.platforms,",
-        "    hostApi: manifest.hostApi,",
-        "    permissionsSummary: requestedSummary(manifest.permissions),",
-        "    ...(contracts.declaredReachIsEmpty(reach) ? {} : { declaredReach: reach }),",
-        "    ...(requestsMoreThanDefault(manifest.resources) ? { resources: manifest.resources } : {}),",
-        "    riskTier: contracts.riskLaneFor(manifest.facets.map((facet) => facet.isolation)),",
         "    sizeBytes: listing.sizeBytes,",
         "    digest: listing.digest,",
-        "  };",
+        "  }, read.skippedFacets);",
+        "  entry.preview = listing.preview;",
         "  const parsed = contracts.directoryEntrySchema.safeParse(entry);",
         "  if (!parsed.success) {",
         "    const issue = parsed.error.issues[0];",
@@ -289,7 +260,7 @@ function upstreamDirectoryFacts(checkout, archives, manifests) {
     );
     const output = runNode(
       checkout,
-      [evaluator, join(checkout, FETCH_MODULE), join(checkout, READER_MODULE), join(checkout, CONTRACTS_MODULE)],
+      [evaluator, join(checkout, FETCH_MODULE), join(checkout, READER_MODULE), join(checkout, CONTRACTS_MODULE), join(checkout, DIRECTORY_ENTRY_MODULE)],
       JSON.stringify({ archives, manifests, listing: ENTRY_LISTING }),
     );
     const facts = JSON.parse(output);
@@ -332,7 +303,7 @@ const STRING_VALUES = [
 ];
 const NUMBER_VALUES = [0, -1, 1.5, "1"];
 const BOOLEAN_VALUES = ["true", null];
-const SCHEMA_VERSIONS = [1, 2, 3, "2", null];
+const SCHEMA_VERSIONS = [1, 2, 3, 4, "2", null];
 
 function* walk(value, path = []) {
   yield { path, value };
@@ -394,26 +365,13 @@ function caseId(entry) {
 
 // ---- Reading ClarkCant --------------------------------------------------------------------------------------------
 
-/**
- * The sha256 of a committed file, or of the excerpt a `#name` source names, or null when the commit no longer has it
- * (renamed or removed upstream, or the excerpt's markers are gone).
- */
+/** The sha256 of a committed contract source, or null if it moved. */
 function sha256OfCommitted(show, source) {
-  const [path] = source.split("#");
-  let text;
   try {
-    text = show(path);
+    return sha256(show(source));
   } catch {
     return null;
   }
-  const excerpt = SOURCE_EXCERPTS[source];
-  if (excerpt) {
-    const start = text.indexOf(excerpt.from);
-    const end = start === -1 ? -1 : text.indexOf(excerpt.to, start);
-    if (end === -1) return null;
-    text = text.slice(start, end + excerpt.to.length);
-  }
-  return sha256(text);
 }
 
 function readUpstream(from) {

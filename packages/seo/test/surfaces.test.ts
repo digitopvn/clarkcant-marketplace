@@ -1,6 +1,8 @@
+import { facetKindSchema } from "@marketplace/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
+  KIND_OPTIONS,
   PACKAGES_PER_SITEMAP,
   SHARE_TARGETS,
   getShareTarget,
@@ -23,6 +25,14 @@ import {
   sitemapSegments,
 } from "../src";
 import { INSTALL, SITE, VERSIONS, detail, summary } from "./fixtures";
+
+describe("package filters", () => {
+  it("offers every supported facet once and keeps the Widget label for ui", () => {
+    expect(KIND_OPTIONS.map(({ value }) => value).sort()).toEqual([...facetKindSchema.options].sort());
+    expect(KIND_OPTIONS).toContainEqual({ value: "ui", label: "Widget" });
+    expect(KIND_OPTIONS).toContainEqual({ value: "instructions", label: "Instructions" });
+  });
+});
 
 describe("sitemaps", () => {
   it("renders an escaped urlset with W3C dates", () => {

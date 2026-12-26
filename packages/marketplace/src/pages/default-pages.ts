@@ -188,7 +188,7 @@ const PUBLISH: DefaultPage = {
           markdown: [
             "## 1. Add a `clarkcant.json` manifest",
             "",
-            "Put `clarkcant.json` at the root of the package. It declares what the package contains and everything it asks for: host capabilities, network origins, filesystem paths, microphone, camera, lifecycle scripts and, for a service, what it provides and what it reaches. `clark widget init` writes one for you. The current shape is `schemaVersion` 2:",
+            "Put `clarkcant.json` at the root of the package. It declares what the package contains and everything it asks for: host capabilities, network origins, filesystem paths, microphone, camera, lifecycle scripts and, for a service, what it provides and what it reaches. `clark widget init` writes one for you. This example uses `schemaVersion` 2.",
             "",
             "```json",
             "{",
@@ -213,7 +213,8 @@ const PUBLISH: DefaultPage = {
             "- Each facet's `isolation` must match its kind: `ui` is `isolated-ui`, `tools` is `service`, `skills`, `prompts`, `themes` and `setup` are `declarative`, and `driver` and `voice` are `service` or `trusted-native`.",
             "- A `tools` facet lists the `capabilities` it provides, each with the `tool` it answers to, a `ref` under the package `id`, a `summary` and an `effectCategory`. It declares the origins it reaches and the secrets it needs under `egress`, and an account it signs in to under `connection`. All of it is shown on the package page.",
             "- Unknown fields are rejected, and so is a manifest whose parts do not agree: an origin that is not HTTPS (loopback aside), a credential naming an undeclared secret, a capability needing a scope its connection does not request, a ref outside the package's namespace. The rejection names the field.",
-            "- `schemaVersion` 1 widget manifests (facet kind `widget`) are still accepted and listed, held to the same rules ClarkCant's manifest reader applies to them; new packages should use 2. A manifest without `schemaVersion` is rejected, because ClarkCant no longer reads it.",
+            "- Use `schemaVersion` 2 for most packages. Use 3 to include one `instructions` facet with `declarative` isolation. Its `entry` names a rules file. The rules stay off until someone enables them for a project.",
+            "- The marketplace still accepts `schemaVersion` 1 widget manifests (facet kind `widget`). Every new submission must declare its `schemaVersion`.",
             "",
             "## 2. Describe it for people",
             "",

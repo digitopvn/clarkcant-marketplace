@@ -205,8 +205,8 @@ export const packageVersionDetailSchema = z.object({
   readmeHtml: z.string().nullable(),
   /** Platforms the manifest declares (`web`, `darwin-arm64`, …). */
   platforms: z.array(z.string()),
-  /** Manifest format the version shipped: 2 (current), 1 (widget-only) or null (the schemaVersion-less draft). */
-  manifestSchemaVersion: z.union([z.literal(1), z.literal(2)]).nullable(),
+  /** The shipped format, including widget-only v1 and the unversioned draft (null). */
+  manifestSchemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
   facets: z.array(packageFacetSchema),
   permissions: z.array(packagePermissionSchema),
   /** Service facets with their declared capabilities, egress and account connection. */

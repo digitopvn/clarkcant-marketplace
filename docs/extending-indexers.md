@@ -31,7 +31,7 @@ dead-letter queue (`*-ingest-*-dlq`).
    configured registry (`untrusted_tarball_url` otherwise).
 2. **ingest**: download the tarball (size-capped), verify the registry's sha512 `integrity`
    (`integrity.ts`), untar in memory (`tar-reader.ts`), find and validate the ClarkCant manifest
-   (`manifest-validation.ts`; `schemaVersion` 2 or 1, as ClarkCant reads them, plus the marketplace's own
+   (`manifest-validation.ts` accepts `schemaVersion` 1, 2 and 3, subject to the marketplace's
    [package id rule](#package-ids)), measure the archive's runtime
    content digest for ClarkCant's directory (`runtime-content-digest.ts`, see [the directory feed](directory-feed.md)),
    sanitize the README, store preview images in R2, and write the immutable version row with its
@@ -115,7 +115,8 @@ size of `verdicts.json`, and the sha256 of the ClarkCant contract sources the mi
   built. It is part of `pnpm test`, so `pnpm verify` and CI run it.
 - `packages/marketplace/test/runtime-content-digest.test.ts` requires the marketplace's digest (or refusal) of every
   committed archive to equal ClarkCant's.
-- `packages/marketplace/test/indexing-upstream-manifests.test.ts` packs each reference app and the blank template with
+- `packages/marketplace/test/indexing-upstream-manifests.test.ts` packs each reference app, the blank template and the
+  version 3 project instructions package with
   `npm pack` and indexes it through the real pipeline against D1.
 - The **Upstream ClarkCant contract** workflow (`.github/workflows/upstream-contract.yml`) runs weekly and on demand.
   It checks out ClarkCant's `main`, runs the sync in check mode (`--check`, which writes nothing) and fails when a
@@ -140,7 +141,7 @@ own manifest reader for the verdicts, and refuses when the CLI, contracts or cor
 When a contract source hash or a verdict changed it exits non-zero and writes nothing, unless `--accept` is passed.
 Read that diff in ClarkCant (`install.ts`, `primitives.ts`, `grants.ts`, `network-origin.ts`, `browser-token.ts`,
 the `service-*` modules, `resource-profiles.ts`, `widget-package.ts`; for the directory `directory.ts`,
-`declared-reach.ts`, `package-fetch.ts` and the entry mapping in `widget-cli/src/cli.ts`), port it to `manifest.ts`,
+`declared-reach.ts`, `package-fetch.ts` and the entry mapping in `core/src/directory-entry-of.ts`), port it to `manifest.ts`,
 `directory.ts` or `runtime-content-digest.ts` with a test, then refresh with `--accept` and run `pnpm verify`. A
 changed digest or entry counts as a contract change. To add a digest case, add it to
 `scripts/build-content-digest-fixtures.mjs`, run it, then refresh. Never edit the recordings by hand; the check fails on any change.

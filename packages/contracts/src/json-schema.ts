@@ -15,7 +15,7 @@ import { submissionSchema, submitPackageInputSchema } from "./submissions";
 /** Contracts published as JSON Schema for non-TypeScript consumers (CLI users, agents, external indexers). */
 const PUBLISHED_SCHEMAS = {
   "clarkcant-manifest": clarkcantManifestSchema,
-  /** The canonical `schemaVersion: 2` manifest. */
+  /** Canonical package manifests (versions 2 and 3). */
   "clarkcant-package-manifest": packageManifestSchema,
   /** The schemaVersion-less install draft, still read for compatibility. */
   "clarkcant-install-manifest": legacyInstallManifestSchema,

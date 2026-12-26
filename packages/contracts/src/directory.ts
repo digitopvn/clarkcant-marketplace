@@ -241,7 +241,7 @@ function requestsMoreThanDefault(resources: PackageManifest["resources"]): resou
 }
 
 /**
- * The canonical manifest ClarkCant reads a stored `clarkcant.json` as: schemaVersion 2 as written, schemaVersion 1
+ * The canonical manifest ClarkCant reads a stored `clarkcant.json` as: schemaVersion 2 or 3 as written, schemaVersion 1
  * upgraded (`ui` facets, read-only filesystem paths). Null for anything ClarkCant does not read, including the
  * schemaVersion-less draft some old versions were indexed under.
  */
@@ -250,7 +250,7 @@ export function canonicalManifestOf(stored: unknown): PackageManifest | null {
   if (!read.ok) return null;
   const manifest: ClarkcantManifest = read.manifest;
   if (!("schemaVersion" in manifest)) return null;
-  if (manifest.schemaVersion === 2) return manifest;
+  if (manifest.schemaVersion !== 1) return manifest;
   const upgraded = packageManifestSchema.safeParse(upgradeWidgetManifestV1(manifest));
   return upgraded.success ? upgraded.data : null;
 }

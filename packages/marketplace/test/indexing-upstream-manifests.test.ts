@@ -21,8 +21,8 @@ import { createAccount, fixtureRegistry, indexingDeps, resetIndexingState, upstr
 import { instrumentD1 } from "./support/instrumented-d1";
 
 /**
- * Every manifest vendored from ClarkCant (`fixtures/upstream/clarkcant`, pinned by `UPSTREAM.json`) is packed with
- * `npm pack` as an author would publish it and indexed through the real pipeline against a real D1, so a ClarkCant
+ * The reference app, blank template and project rules manifests vendored from ClarkCant are packed with
+ * `npm pack` and indexed through the real pipeline against a real D1, so a ClarkCant
  * contract change the mirror does not follow fails here as well as in `pnpm contract:check`.
  */
 
@@ -57,8 +57,9 @@ async function latestOf(fixture: string) {
 }
 
 describe("ClarkCant's current manifests index from real package archives", () => {
-  it("covers the five reference apps and the CLI's blank template", () => {
+  it("covers the project rules package, the five reference apps and the CLI's blank template", () => {
     expect(packages.map((entry) => entry.fixture).sort()).toEqual([
+      "e2e/instructions-package",
       "reference-apps/connected-app",
       "reference-apps/image-generator",
       "reference-apps/media-render",
@@ -83,8 +84,20 @@ describe("ClarkCant's current manifests index from real package archives", () =>
     for (const entry of packages) {
       const detail = await getPackage(deps, entry.name);
       expect(detail, entry.fixture).toMatchObject({ latestVersion: entry.version, curationStatus: "listed" });
-      expect(detail.latest?.manifestSchemaVersion).toBe(2);
+      expect(detail.latest?.manifestSchemaVersion).toBe(entry.fixture === "e2e/instructions-package" ? 3 : 2);
     }
+  });
+
+  it("keeps project instructions declarative through indexing and package details", async () => {
+    const rules = packageFor("e2e/instructions-package");
+    expect(await index(await upstreamRegistry(), rules.name)).toMatchObject({ status: "indexed" });
+    expect(await latestOf(rules.fixture)).toMatchObject({
+      manifestSchemaVersion: 3,
+      facets: [{ kind: "instructions", isolation: "declarative", entry: "rules/instructions.json" }],
+      permissions: [],
+      services: [],
+      directory: { listed: true },
+    });
   });
 
   it("lists a widget-only package (the blank template) with its UI facet and no permissions", async () => {
@@ -185,12 +198,14 @@ describe("ClarkCant's current manifests index from real package archives", () =>
     expect(latest.services[0]?.capabilities[0]).toMatchObject({ effectCategory: "read", job: true, inputArtifactFields: ["source"] });
   });
 
-  it("finds v2 UI facets with the widget filter and services with the tools filter", async () => {
+  it("filters widgets, instructions and services by their own facet kinds", async () => {
     const registry = await upstreamRegistry();
     for (const entry of packages) await index(registry, entry.name);
     const names = async (query: Parameters<typeof listPackages>[1]) =>
       (await listPackages(deps, query)).items.map((item) => item.name).sort();
-    expect(await names({ kind: "widget" })).toEqual(packages.map((entry) => entry.name).sort());
+    const rules = packageFor("e2e/instructions-package");
+    expect(await names({ kind: "instructions" })).toEqual([rules.name]);
+    expect(await names({ kind: "widget" })).toEqual(packages.filter((entry) => entry !== rules).map((entry) => entry.name).sort());
     expect(await names({ kind: "ui" })).toEqual(await names({ kind: "widget" }));
     expect(await names({ kind: "tools", isolation: "service" })).toEqual(
       ["connected-app", "image-generator", "media-render"].map((app) => `@clarkcant-fixtures/reference-apps-${app}`),
@@ -250,8 +265,8 @@ describe("incoherent or unsupported v2 manifests are refused with the reason", (
       }
       throw new Error("expected the manifest to be refused");
     };
-    expect(reason(text((manifest) => (manifest.schemaVersion = 3)))).toContain(
-      "schemaVersion: must be 2 (or 1, the widget-only format ClarkCant still reads)",
+    expect(reason(text((manifest) => (manifest.schemaVersion = 4)))).toContain(
+      "schemaVersion: must be 2 or 3 (or 1, the widget-only format ClarkCant still reads)",
     );
     expect(reason(text((manifest) => (manifest.capabilities = [])))).toContain('(root): Unrecognized key: "capabilities"');
     expect(

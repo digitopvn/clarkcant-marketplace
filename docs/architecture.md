@@ -150,10 +150,12 @@ their unshifted headings until re-indexed (local development data only).
 ## ClarkCant manifest
 
 `packages/contracts/src/manifest.ts` mirrors the manifest ClarkCant reads (`parseManifest` in
-`clarkcant/packages/core/src/widget-package.ts`, over the schemas in `clarkcant/packages/contracts/src/install.ts`),
-strictly and field for field:
+`clarkcant/packages/core/src/widget-package.ts`, over the schemas in `clarkcant/packages/contracts/src/install.ts`).
+Publication requires known facet kinds so the marketplace can describe each facet and its isolation lane.
 
-- **`schemaVersion` 2**, the canonical package manifest (`packageManifestSchema`), including service facets
+- **`schemaVersion` 3** also permits a single declarative `instructions` facet. It names a project rules file.
+  Installing the package leaves the rules off until someone enables them for a project.
+- **`schemaVersion` 2**, the standard package manifest (`packageManifestSchema`), including service facets
   (capabilities, egress, connection, input artifacts), browser tokens, resource requests and the cross-field rules
   of `manifestProblems`.
 - **`schemaVersion` 1**, the widget-only format. As in ClarkCant it is upgraded and then held to the canonical
