@@ -14,6 +14,7 @@ import { resetDatabase } from "./seed";
 
 export type FixtureVariant =
   | "valid"
+  | "artifactKinds"
   | "nextVersion"
   | "missingManifest"
   | "invalidManifest"

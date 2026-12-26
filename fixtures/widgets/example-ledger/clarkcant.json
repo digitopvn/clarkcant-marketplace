@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "id": "com.example.ledger",
+  "version": "1.0.0",
+  "displayName": "Example ledger",
+  "description": "A kind a package declares.",
+  "hostApi": { "min": 1, "max": 1 },
+  "facets": [
+    { "kind": "artifact-kinds", "id": "com.example.ledger", "entry": "kinds/ledger.json", "isolation": "declarative" }
+  ],
+  "requestedCapabilities": [],
+  "permissions": { "networkOrigins": [], "filesystem": [], "microphone": false, "camera": false, "lifecycleScripts": [] },
+  "platforms": ["web"],
+  "publisher": {
+    "id": "clarkcant",
+    "sourceUrl": "https://github.com/digitopvn/clarkcant-marketplace",
+    "license": "MIT"
+  }
+}

@@ -116,8 +116,12 @@ size of `verdicts.json`, and the sha256 of the ClarkCant contract sources the mi
 - `packages/marketplace/test/runtime-content-digest.test.ts` requires the marketplace's digest (or refusal) of every
   committed archive to equal ClarkCant's.
 - `packages/marketplace/test/indexing-upstream-manifests.test.ts` packs each reference app, the blank template and the
-  version 3 project instructions package with
-  `npm pack` and indexes it through the real pipeline against D1.
+  version 3 project instructions package with `npm pack` and indexes it through the real pipeline against D1.
+- [Example ledger](../fixtures/widgets/example-ledger/clarkcant.json) exercises the development host's
+  [`artifact-kinds` manifest](https://github.com/digitopvn/clarkcant/blob/7121083fd4bbc0f7e9269a6886b00334728917aa/packages/contracts/test/artifact-library.spec.ts#L42-L54).
+  It adds a publisher for directory listing and ships a file rule with an exact MIME type. Its npm metadata comes
+  from the host CLI. The fixture stays outside the generated `main` recordings, so the weekly comparison still
+  checks the stable contract. The manifest tests and `directory-feed.test.ts` cover the additional facet.
 - The **Upstream ClarkCant contract** workflow (`.github/workflows/upstream-contract.yml`) runs weekly and on demand.
   It checks out ClarkCant's `main`, runs the sync in check mode (`--check`, which writes nothing) and fails when a
   contract source hash, a shipped manifest or any verdict differs from the pin, or when a contract source is gone. It

@@ -31,6 +31,7 @@ describe("package filters", () => {
     expect(KIND_OPTIONS.map(({ value }) => value).sort()).toEqual([...facetKindSchema.options].sort());
     expect(KIND_OPTIONS).toContainEqual({ value: "ui", label: "Widget" });
     expect(KIND_OPTIONS).toContainEqual({ value: "instructions", label: "Instructions" });
+    expect(KIND_OPTIONS).toContainEqual({ value: "artifact-kinds", label: "Artifact kinds" });
   });
 });
 

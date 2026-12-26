@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  NPM_FACET_KEYWORDS,
   clarkcantManifestSchema,
   legacyInstallManifestSchema,
   manifestProblems,
@@ -15,6 +16,8 @@ import connectedApp from "../../../fixtures/upstream/clarkcant/reference-apps/co
 import imageGenerator from "../../../fixtures/upstream/clarkcant/reference-apps/image-generator/clarkcant.json" with { type: "json" };
 import mediaRender from "../../../fixtures/upstream/clarkcant/reference-apps/media-render/clarkcant.json" with { type: "json" };
 import instructions from "../../../fixtures/upstream/clarkcant/e2e/instructions-package/clarkcant.json" with { type: "json" };
+import ledger from "../../../fixtures/widgets/example-ledger/clarkcant.json" with { type: "json" };
+import ledgerPackage from "../../../fixtures/widgets/example-ledger/package.json" with { type: "json" };
 import frameWidget from "./fixtures/frame-widget.clarkcant.json" with { type: "json" };
 import installManifest from "./fixtures/install-manifest.json" with { type: "json" };
 
@@ -50,6 +53,44 @@ function issuesOf(result: ManifestReadResult): string[] {
   if (result.ok) throw new Error("expected the manifest to be refused");
   return result.issues.map((issue) => `${issue.path}: ${issue.message}`);
 }
+
+describe("library artifact kinds", () => {
+  it("reads the host's ledger package as data and preserves the host CLI keyword", () => {
+    const read = readClarkcantManifest(ledger);
+    if (!read.ok) throw new Error(JSON.stringify(read.issues));
+    expect(read.normalized).toMatchObject({
+      schemaVersion: 2,
+      facets: [{ kind: "artifact-kinds", id: "com.example.ledger", entry: "kinds/ledger.json", isolation: "declarative" }],
+      requestedCapabilities: [],
+      services: [],
+    });
+    expect(normalizeStoredManifest(read.manifest)).toEqual(read.normalized);
+    expect(ledgerPackage.keywords).toEqual(["clarkcant", NPM_FACET_KEYWORDS["artifact-kinds"]]);
+  });
+
+  it("allows multiple kinds and a separate version 3 instructions facet", () => {
+    const journal = { ...at(ledger.facets), id: "journal", entry: "kinds/journal.json" };
+    const facets = [...ledger.facets, journal];
+    expect(readClarkcantManifest({ ...ledger, facets }).ok).toBe(true);
+    expect(readClarkcantManifest({ ...instructions, facets: [...instructions.facets, ...facets] }).ok).toBe(true);
+  });
+
+  it("refuses executable lanes, extra fields, escaping paths and undeclared kinds", () => {
+    const facet = at(ledger.facets);
+    for (const change of [
+      { isolation: "service" },
+      { isolation: "trusted-native" },
+      { isolation: "isolated-ui" },
+      { script: "run.js" },
+      { entry: "../ledger.json" },
+      { kind: "artifact-kind" },
+    ]) {
+      expect(readClarkcantManifest({ ...ledger, facets: [{ ...facet, ...change }] }).ok, JSON.stringify(change)).toBe(false);
+    }
+    const draftFacet = { kind: "artifact-kinds", entry: "kinds/ledger.json", isolation: "declarative" };
+    expect(normalizeStoredManifest({ ...installManifest, facets: [draftFacet] })).toBeNull();
+  });
+});
 
 describe("project instructions", () => {
   it("keeps the declared version and an instructions facet without granting anything", () => {

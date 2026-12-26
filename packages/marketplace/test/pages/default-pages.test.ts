@@ -68,6 +68,8 @@ describe("default pages", () => {
     for (const keyword of DISCOVERY_KEYWORDS) expect(guideRendered.markdown).toContain(`"${keyword}"`);
     expect(guideRendered.markdown).toContain("/api/v1/publish/submit");
     expect(guideRendered.markdown).toContain("clarkcant-instructions");
+    expect(guideRendered.markdown).toContain("clarkcant-artifact-kind");
+    expect(guideRendered.markdown).toContain("Older hosts skip the kind.");
     expect(guideRendered.markdown).toContain("The rules stay off until someone enables them for a project.");
     expect(guideRendered.html).toContain("clarkcant.json");
   });

@@ -167,6 +167,11 @@ Publication requires known facet kinds so the marketplace can describe each face
   `schemaVersion` is rejected (`manifest_invalid`). Versions stored before that rule stay readable:
   `normalizeStoredManifest` reads every stored dialect, including this one, and never rejects.
 
+Both versions 2 and 3 can declare an `artifact-kinds` facet with `declarative` isolation. Each facet identifies one
+library kind and points to its JSON file inside the package. The marketplace indexes that reference. ClarkCant
+checks the declaration and its widget ownership before using it. A host that skips unknown kinds can still read
+the package's other facets and leaves out a listing that contains only unknown kinds.
+
 `readClarkcantManifest` dispatches on `schemaVersion` and returns field-level issues, which become the
 `manifest_invalid` reason. `normalizeManifest` maps any dialect into one shape. The indexer writes flat
 `package_permissions` rows for search, MCP and the CLI (kinds such as `service-capability`, `egress`, `secret`,
