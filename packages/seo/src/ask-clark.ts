@@ -17,3 +17,7 @@ export function askClarkPrompt(packageId: string): string | null {
   if (packageId.length > MAX_SPOKEN_ID_LENGTH || !isReverseDnsPackageId(packageId)) return null;
   return `Find the package "${packageId}" in the package directory`;
 }
+
+/** Installing adds no tool by itself, so the person is told where it is offered. */
+export const SAVED_TOOL_NEXT_STEP =
+  "It carries a saved tool. After installing, open Saved tools in ClarkCant and press Add under From your packages. This needs a ClarkCant version that supports saved tools.";

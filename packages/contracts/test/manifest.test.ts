@@ -75,6 +75,15 @@ describe("library artifact kinds", () => {
     expect(readClarkcantManifest({ ...instructions, facets: [...instructions.facets, ...facets] }).ok).toBe(true);
   });
 
+  it("reads a package that only carries a saved tool, and keeps its lane declarative", () => {
+    const facet = { kind: "saved-tools", id: "com.example.ledger.monthly", entry: "tools/monthly.clark-tool.json", isolation: "declarative" };
+    const read = readClarkcantManifest({ ...ledger, facets: [facet] });
+    if (!read.ok) throw new Error(JSON.stringify(read.issues));
+    expect(read.normalized.facets).toEqual([{ ...facet, renderer: null, widgetId: null }]);
+    expect(NPM_FACET_KEYWORDS["saved-tools"]).toBe("clarkcant-saved-tool");
+    expect(readClarkcantManifest({ ...ledger, facets: [{ ...facet, isolation: "service" }] }).ok).toBe(false);
+  });
+
   it("refuses executable lanes, extra fields, escaping paths and undeclared kinds", () => {
     const facet = at(ledger.facets);
     for (const change of [

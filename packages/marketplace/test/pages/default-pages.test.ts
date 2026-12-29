@@ -70,6 +70,8 @@ describe("default pages", () => {
     expect(guideRendered.markdown).toContain("clarkcant-instructions");
     expect(guideRendered.markdown).toContain("clarkcant-artifact-kind");
     expect(guideRendered.markdown).toContain("Hosts that ignore unknown facets skip this kind. Earlier versions may reject the package.");
+    expect(guideRendered.markdown).toContain("clarkcant-saved-tool");
+    expect(guideRendered.markdown).toContain("Earlier versions of ClarkCant do not show a package that carries only a saved tool");
     expect(guideRendered.markdown).toContain("The rules stay off until someone enables them for a project.");
     expect(guideRendered.html).toContain("clarkcant.json");
   });

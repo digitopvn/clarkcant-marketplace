@@ -54,7 +54,7 @@ export const effectCategorySchema = z.enum([
 export type EffectCategory = z.infer<typeof effectCategorySchema>;
 
 export const facetKindSchema = z.enum([
-  "tools", "ui", "skills", "prompts", "themes", "setup", "driver", "voice", "instructions", "artifact-kinds",
+  "tools", "ui", "skills", "prompts", "themes", "setup", "driver", "voice", "instructions", "artifact-kinds", "saved-tools",
 ]);
 export type FacetKind = z.infer<typeof facetKindSchema>;
 
@@ -73,6 +73,7 @@ export const NPM_FACET_KEYWORDS: Readonly<Record<FacetKind, string>> = {
   voice: "clarkcant-voice",
   instructions: "clarkcant-instructions",
   "artifact-kinds": "clarkcant-artifact-kind",
+  "saved-tools": "clarkcant-saved-tool",
 };
 
 /** Execution lane. Shown to users as the risk lane; each value is labelled distinctly in the UI. */
@@ -415,7 +416,7 @@ export const toolsFacetSchema = z.strictObject({
 });
 
 export const declarativeFacetSchema = z.strictObject({
-  kind: z.enum(["skills", "prompts", "themes", "setup", "instructions", "artifact-kinds"]),
+  kind: z.enum(["skills", "prompts", "themes", "setup", "instructions", "artifact-kinds", "saved-tools"]),
   id: facetIdSchema,
   entry: packagePathSchema,
   isolation: z.literal("declarative"),
@@ -647,7 +648,7 @@ export function upgradeWidgetManifestV1(manifest: WidgetPackageManifest): unknow
  * ------------------------------------------------------------------ */
 
 export const legacyFacetDeclarationSchema = z.strictObject({
-  kind: facetKindSchema.exclude(["instructions", "artifact-kinds"]),
+  kind: facetKindSchema.exclude(["instructions", "artifact-kinds", "saved-tools"]),
   entry: z.string().min(1).max(300),
   isolation: isolationClassSchema,
   widgetId: z.string().min(1).max(160).optional(),

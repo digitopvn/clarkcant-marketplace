@@ -26,6 +26,7 @@ const DIGEST_ARCHIVES_DIR = path.join(REPO_ROOT, "fixtures/upstream/clarkcant-di
 export type FixtureVariant =
   | "valid"
   | "artifactKinds"
+  | "savedTool"
   | "nextVersion"
   | "missingManifest"
   | "invalidManifest"
@@ -189,6 +190,7 @@ export default function setup(project: TestProject): () => void {
   const packs: Record<FixtureVariant, string> = {
     valid: FIXTURE_DIR,
     artifactKinds: path.join(REPO_ROOT, "fixtures/widgets/example-ledger"),
+    savedTool: path.join(REPO_ROOT, "fixtures/widgets/example-saved-tool"),
     nextVersion: variant(root, "next-version", (dir) => {
       editJson(path.join(dir, "package.json"), (json) => (json.version = "1.1.0"));
       editJson(path.join(dir, "clarkcant.json"), (json) => (json.version = "1.1.0"));

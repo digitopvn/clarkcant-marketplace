@@ -966,14 +966,14 @@ export interface components {
             description: string;
             digest: string;
             displayName: string;
-            facets: ("tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions" | "artifact-kinds")[];
+            facets: ("tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions" | "artifact-kinds" | "saved-tools")[];
             hostApi: {
                 max: number;
                 min: number;
             };
             isolations: {
                 /** @enum {string} */
-                facetKind: "tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions" | "artifact-kinds";
+                facetKind: "tools" | "ui" | "skills" | "prompts" | "themes" | "setup" | "driver" | "voice" | "instructions" | "artifact-kinds" | "saved-tools";
                 /** @enum {string} */
                 isolation: "declarative" | "service" | "isolated-ui" | "trusted-native";
             }[];
@@ -9521,4 +9521,4 @@ export interface operations {
 }
 
 /** SHA-256 of the OpenAPI document these types were generated from (without `servers`). */
-export const OPENAPI_DOCUMENT_SHA256 = "8678b1d00420f16552042031d84f6e1f84a608f3848b86d2f25aa575882f8c6d";
+export const OPENAPI_DOCUMENT_SHA256 = "0a4ade850442361fe8eebf5d581baac7dd020388942346a103e448ca687c1423";

@@ -144,6 +144,30 @@ describe("directory feed", () => {
     });
   });
 
+  it("indexes a package that carries only a saved tool, which has no widget to run", async () => {
+    const name = "@clarkcant-fixtures/example-saved-tool";
+    const registry = await fixtureRegistry([{ variant: "savedTool" }, { variant: "valid" }]);
+    await index(registry, name);
+    await index(registry, FIXTURE_NAME);
+
+    const filtered = await listPackages(deps, { kind: "saved-tools" });
+    expect(filtered.items.map((item) => item.name)).toEqual([name]);
+    expect((await getPackage(deps, name)).latest).toMatchObject({
+      manifestSchemaVersion: 2,
+      facets: [{ kind: "saved-tools", isolation: "declarative", entry: "tools/tool.clark-tool.json" }],
+      services: [],
+      permissions: [],
+      directory: { listed: true },
+    });
+    expect((await feed()).entries.find((entry) => entry.packageId === "com.example.site-survey")).toMatchObject({
+      source: { kind: "npm", name, version: "1.0.0" },
+      facets: ["saved-tools"],
+      isolations: [{ facetKind: "saved-tools", isolation: "declarative" }],
+      permissionsSummary: [],
+      riskTier: "declarative",
+    });
+  });
+
   it("is a valid empty feed before anything is indexed", async () => {
     expect(await feed()).toEqual({ format: "clarkcant-directory@1", entries: [], nextCursor: null });
   });
