@@ -1,7 +1,7 @@
 import type { Category, CollectionDetail, PackageDetail, PackageInstall, PackageSummary, PackageVersionSummary } from "@marketplace/contracts";
 import { escapeMarkdown, joinMarkdown, mdCode, mdHeading, mdInlineCode, mdLink } from "@marketplace/page-engine";
 
-import { askClarkPrompt } from "./ask-clark";
+import { askClarkPrompt, SAVED_TOOL_NEXT_STEP } from "./ask-clark";
 import {
   checkLabel,
   checkSummary,
@@ -84,6 +84,7 @@ export function renderPackageMarkdown({ siteUrl, pkg, install, versions }: Packa
         mdHeading(2, "Install"),
         "ClarkCant installs packages from npm and re-verifies the integrity digest before asking for consent. The marketplace never serves the package itself.",
         installGuidance(latest?.directory ?? null),
+        latest?.facets.some((facet) => facet.kind === "saved-tools") ? SAVED_TOOL_NEXT_STEP : "",
         mdCode(JSON.stringify({ package: install.package, version: install.version, source: install.source }, null, 2), "json"),
         [
           bullet("Integrity", mdInlineCode(install.integrity)),

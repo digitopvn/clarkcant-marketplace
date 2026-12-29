@@ -1,14 +1,16 @@
 ---
 import type { PackageDirectoryStatus, PackageInstall } from "@marketplace/contracts";
-import { askClarkPrompt } from "@marketplace/seo/ask-clark";
+import { askClarkPrompt, SAVED_TOOL_NEXT_STEP } from "@marketplace/seo/ask-clark";
 
 interface Props {
   install: PackageInstall;
   /** The same version's place in ClarkCant's directory; null when it has not been checked. */
   directory: PackageDirectoryStatus | null;
+  /** Whether the version carries a saved tool, which the person adds after installing. */
+  savedTool: boolean;
 }
 
-const { install, directory } = Astro.props;
+const { install, directory, savedTool } = Astro.props;
 const coordinate = `${install.package}@${install.version}`;
 const prompt = directory?.listed && directory.packageId !== null ? askClarkPrompt(directory.packageId) : null;
 const rows = [
@@ -59,6 +61,7 @@ const rows = [
       </p>
     )
   }
+  {savedTool && <p class="mt-3 text-xs text-muted">{SAVED_TOOL_NEXT_STEP}</p>}
   <dl class="mt-4 grid gap-3">
     {
       rows.map((row) => (

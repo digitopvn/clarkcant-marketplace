@@ -187,6 +187,15 @@ describe("installing from ClarkCant, in the Markdown twin", () => {
     expect(markdown).toContain("Deep link (proposed; nothing opens it yet)");
   });
 
+  it("says where a saved tool is added after installing, and only for a version that carries one", () => {
+    const base = detail().latest;
+    if (!base) throw new Error("fixture has a latest version");
+    const facets = [{ kind: "saved-tools" as const, isolation: "declarative" as const, renderer: null, entry: "tools/tool.clark-tool.json", widgetId: null }];
+    const markdown = renderPackageMarkdown({ siteUrl: SITE, pkg: detail({ latest: { ...base, facets } }), install: INSTALL, versions: VERSIONS });
+    expect(markdown).toContain("press Add under From your packages");
+    expect(twin(null)).not.toContain("From your packages");
+  });
+
   it("says why a version is not in ClarkCant's directory, and offers no prompt that would not find it", () => {
     const markdown = twin({ listed: false, reason: "clarkcant.json names no publisher <here>" });
     expect(markdown).toContain("Not in ClarkCant's directory: clarkcant.json names no publisher \\<here\\>");

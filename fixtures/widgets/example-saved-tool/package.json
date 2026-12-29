@@ -1,0 +1,14 @@
+{
+  "name": "@clarkcant-fixtures/example-saved-tool",
+  "version": "1.0.0",
+  "description": "A saved tool a package carries.",
+  "license": "MIT",
+  "keywords": [
+    "clarkcant",
+    "clarkcant-saved-tool"
+  ],
+  "files": [
+    "clarkcant.json",
+    "tools"
+  ]
+}
