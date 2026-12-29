@@ -50,6 +50,7 @@ export const KIND_OPTIONS = [
     label: value.charAt(0).toUpperCase() + value.slice(1),
   })),
   { value: "artifact-kinds", label: "Artifact kinds" },
+  { value: "saved-tools", label: "Saved tools" },
 ];
 
 export const PLATFORM_OPTIONS = [
